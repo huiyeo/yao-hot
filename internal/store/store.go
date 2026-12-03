@@ -61,7 +61,16 @@ func Open(ctx context.Context, dbPath string, now time.Time) (*Store, error) {
 		return nil, err
 	}
 
-	return &Store{db: db}, nil
+	st := &Store{db: db}
+	if err := st.ensureMaterialsFTSBackfill(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("backfill materials fts: %w", err)
+	}
+	if err := st.EnsureRSSTokens(ctx, now); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ensure rss tokens: %w", err)
+	}
+	return st, nil
 }
 
 // JournalMode returns the active SQLite journal_mode pragma.
@@ -71,6 +80,17 @@ func (s *Store) JournalMode(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("query journal_mode: %w", err)
 	}
 	return mode, nil
+}
+
+// BackupToFile creates a consistent, compacted online SQLite snapshot at destPath via VACUUM INTO.
+func (s *Store) BackupToFile(ctx context.Context, destPath string) error {
+	if destPath == "" {
+		return errors.New("destPath is required")
+	}
+	if _, err := s.db.ExecContext(ctx, `VACUUM INTO ?`, destPath); err != nil {
+		return fmt.Errorf("sqlite vacuum into %s: %w", destPath, err)
+	}
+	return nil
 }
 
 // Close closes the underlying SQLite connection.

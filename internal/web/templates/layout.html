@@ -4,8 +4,36 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{.PageTitle}} · yao-hot</title>
+  {{if .MetaDescription}}<meta name="description" content="{{.MetaDescription}}" />{{end}}
+  {{if .CanonicalURL}}<link rel="canonical" href="{{.CanonicalURL}}" />{{end}}
+  <meta property="og:site_name" content="yao-hot" />
+  <meta property="og:type" content="{{if .OGType}}{{.OGType}}{{else}}website{{end}}" />
+  <meta property="og:title" content="{{.PageTitle}} · yao-hot" />
+  {{if .MetaDescription}}<meta property="og:description" content="{{.MetaDescription}}" />{{end}}
+  {{if .CanonicalURL}}<meta property="og:url" content="{{.CanonicalURL}}" />{{end}}
+  {{if .OGImageURL}}<meta property="og:image" content="{{.OGImageURL}}" />{{end}}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{{.PageTitle}} · yao-hot" />
+  {{if .MetaDescription}}<meta name="twitter:description" content="{{.MetaDescription}}" />{{end}}
+  {{if .OGImageURL}}<meta name="twitter:image" content="{{.OGImageURL}}" />{{end}}
+  {{if .RSSFeedURL}}<link rel="alternate" type="application/rss+xml" title="{{.RSSFeedTitle}}" href="{{.RSSFeedURL}}" />{{end}}
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('yao_hot_theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --bg: #f1f3f6;
       --surface: #ffffff;
       --subtle: #f5f6f8;
@@ -22,6 +50,35 @@
       --purple-soft: #f5f3ff;
       --danger: #dc2626;
       --danger-soft: #fef2f2;
+      --banner-grad: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+      --new-bg: #fff7ed;
+      --new-ink: #c2410c;
+      --rising-bg: #fef3c7;
+      --rising-ink: #b45309;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0e1116;
+      --surface: #161b22;
+      --subtle: #1d232d;
+      --hover: #262e3b;
+      --ink: #e8edf5;
+      --secondary: #b4bfd0;
+      --muted: #8490a3;
+      --border: #2a3240;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --green: #4ade80;
+      --green-soft: rgba(34, 197, 94, 0.15);
+      --purple: #c084fc;
+      --purple-soft: rgba(168, 85, 247, 0.16);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --banner-grad: linear-gradient(180deg, #161b22 0%, #1a2130 100%);
+      --new-bg: rgba(234, 88, 12, 0.2);
+      --new-ink: #fdba74;
+      --rising-bg: rgba(217, 119, 6, 0.22);
+      --rising-ink: #fcd34d;
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -67,8 +124,8 @@
     .badge-private { background: var(--purple-soft); color: var(--purple); border-color: transparent; }
     .badge-accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
     .badge-danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
-    .badge-new { background: #fff7ed; color: #c2410c; border-color: transparent; font-weight: 600; }
-    .badge-rising { background: #fef3c7; color: #b45309; border-color: transparent; font-weight: 600; }
+    .badge-new { background: var(--new-bg); color: var(--new-ink); border-color: transparent; font-weight: 600; }
+    .badge-rising { background: var(--rising-bg); color: var(--rising-ink); border-color: transparent; font-weight: 600; }
     .hot-events-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-top: 12px; }
     .hot-event-row {
       display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px;
@@ -112,7 +169,7 @@
     details.edit-box summary { cursor: pointer; font-size: 12px; color: var(--accent); user-select: none; }
     details.edit-box form { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
     .board-stage { display: flex; flex-direction: column; gap: 16px; }
-    .focus-banner { background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%); }
+    .focus-banner { background: var(--banner-grad); }
     .bento-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
     @media (max-width: 520px) { .bento-grid { grid-template-columns: 1fr; } }
     .bento-column { display: flex; flex-direction: column; gap: 12px; }
@@ -152,6 +209,73 @@
       border: 1px solid var(--border); font-size: 12px; color: var(--secondary);
     }
     .empty-col { padding: 18px 12px; text-align: center; border-radius: 12px; background: var(--subtle); border: 1px dashed var(--border); }
+    .board-stage {
+      display: flex; flex-direction: column; gap: 16px;
+      transition: transform 220ms ease-out, filter 220ms ease-out;
+    }
+    .board-stage.stage-focused {
+      transform: scale(0.985);
+      filter: blur(3px);
+      pointer-events: none;
+    }
+    .focus-top-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+    }
+    .morning-focus-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .morning-focus-item {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 10px; background: var(--subtle); border: 1px solid var(--border);
+      transition: transform 160ms ease-out;
+    }
+    .morning-focus-item:hover { transform: translateY(-1px); }
+    .focus-modal-backdrop {
+      position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px);
+    }
+    .focus-modal-backdrop.open { display: flex; animation: modal-backdrop-in 180ms ease-out both; }
+    .focus-modal {
+      width: min(860px, 100%); max-height: 86vh; display: flex; flex-direction: column;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25); overflow: hidden;
+      animation: modal-panel-in 210ms ease-out both;
+    }
+    .focus-modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--subtle);
+    }
+    .focus-tabs {
+      display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .focus-tab {
+      padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--subtle); color: var(--secondary); font-size: 13px; cursor: pointer;
+      transition: background-color 140ms ease-out, color 140ms ease-out;
+    }
+    .focus-tab.active { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+    .focus-modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .translation-box-expanding {
+      overflow: hidden;
+      transition: max-height 240ms ease-out, opacity 180ms ease-out;
+    }
+    .translation-para {
+      margin: 0 0 10px; font-size: 14px; line-height: 1.75; color: var(--ink);
+      opacity: 0; animation: translation-para-in 220ms ease-out forwards;
+    }
+    .translation-para:last-child { margin-bottom: 0; }
+    @keyframes modal-backdrop-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes modal-panel-in {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes translation-para-in {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     @keyframes panel-reveal {
       0% { opacity: 0; transform: scaleY(0.94) translateY(-4px); }
       48% { opacity: 1; }
@@ -168,16 +292,20 @@
       </a>
       <nav class="nav">
         <a href="/" class="{{if eq .ActiveNav "home"}}active{{end}}">首页精选</a>
+        <a href="/digest" class="{{if eq .ActiveNav "digest"}}active{{end}}">每日日报</a>
         <a href="/materials" class="{{if eq .ActiveNav "materials"}}active{{end}}">全部资料</a>
+        <a href="/search" class="{{if eq .ActiveNav "search"}}active{{end}}">搜索</a>
         {{if .IsOwner}}
           <a href="/admin" class="{{if eq .ActiveNav "admin"}}active{{end}}">站主后台</a>
           <a href="/admin/diagnostics" class="{{if eq .ActiveNav "diagnostics"}}active{{end}}">内容诊断</a>
+          <a href="/admin/jobs" class="{{if eq .ActiveNav "jobs"}}active{{end}}">运行记录</a>
           <form method="post" action="/admin/logout" style="display:inline;margin:0;">
             <button type="submit">退出登录</button>
           </form>
         {{else}}
           <a href="/admin/login" class="{{if eq .ActiveNav "login"}}active{{end}}">站主登录</a>
         {{end}}
+        <button type="button" id="theme-toggle" data-theme-toggle aria-label="切换深浅色外观" title="切换深浅色外观">深色</button>
       </nav>
     </header>
     {{template "content" .}}
@@ -195,8 +323,48 @@
         btn.disabled = false;
       }
     }
+    async function generateDigestForDate(btn, dateStr) {
+      btn.disabled = true;
+      var prev = btn.textContent;
+      btn.textContent = '生成中…';
+      try {
+        var res = await fetch('/admin/api/digests/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: dateStr })
+        });
+        if (res.ok) {
+          window.location.href = '/digest/' + encodeURIComponent(dateStr);
+        } else {
+          var d = await res.json();
+          alert('生成日报失败：' + (d.error || res.status));
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    }
   </script>
   {{end}}
+  <script>
+    (function() {
+      var btn = document.getElementById('theme-toggle');
+      if (!btn) return;
+      function syncLabel() {
+        var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        btn.textContent = cur === 'dark' ? '浅色' : '深色';
+        btn.setAttribute('aria-pressed', cur === 'dark' ? 'true' : 'false');
+      }
+      syncLabel();
+      btn.addEventListener('click', function() {
+        var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        var next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('yao_hot_theme', next); } catch (e) {}
+        syncLabel();
+      });
+    })();
+  </script>
 </body>
 </html>{{end}}
 {{define "event_accordion"}}

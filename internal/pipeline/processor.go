@@ -3,8 +3,10 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/huiyeo/yao-hot/internal/clock"
 	"github.com/huiyeo/yao-hot/internal/domain"
@@ -25,9 +27,10 @@ type Processor struct {
 	materialLocks map[int64]*materialLockEntry
 	notifyCh      chan struct{}
 
-	lifecycleMu sync.Mutex
-	cancel      context.CancelFunc
-	wg          sync.WaitGroup
+	lifecycleMu         sync.Mutex
+	cancel              context.CancelFunc
+	wg                  sync.WaitGroup
+	onSelectionPromoted func()
 }
 
 type materialLockEntry struct {
@@ -68,8 +71,30 @@ func (p *Processor) Start(ctx context.Context) {
 			case <-runCtx.Done():
 				return
 			case <-p.notifyCh:
-				if _, err := p.ProcessPending(runCtx); err != nil && runCtx.Err() == nil {
+				startedWall := time.Now()
+				startedAt := p.clk.Now()
+				summary, err := p.ProcessPending(runCtx)
+				if err != nil && runCtx.Err() == nil {
 					log.Printf("pipeline worker error: %v", err)
+				}
+				if runCtx.Err() == nil && (err != nil || summary.ProcessedMaterials > 0 || summary.Selected > 0 || summary.GroupedEvents > 0 || summary.HeatGrouped > 0 || summary.BudgetTripped) {
+					status := domain.JobRunStatusSuccess
+					errSummary := ""
+					if err != nil {
+						status = domain.JobRunStatusFailed
+						errSummary = err.Error()
+					}
+					_, _ = p.store.RecordJobRun(runCtx, domain.JobRunLog{
+						JobType:        domain.JobTypePipeline,
+						TriggerMode:    domain.JobTriggerScheduled,
+						Status:         status,
+						StartedAt:      startedAt,
+						FinishedAt:     p.clk.Now(),
+						DurationMS:     time.Since(startedWall).Milliseconds(),
+						ProcessedCount: summary.ProcessedMaterials,
+						Detail:         fmt.Sprintf("处理 %d 条资料，精选 %d 条，事件归组 %d，热度归组 %d", summary.ProcessedMaterials, summary.Selected, summary.GroupedEvents, summary.HeatGrouped),
+						ErrorSummary:   errSummary,
+					})
 				}
 				if _, err := p.RefreshHeatSnapshots(runCtx); err != nil && runCtx.Err() == nil {
 					log.Printf("heat snapshot refresh error: %v", err)
@@ -100,6 +125,13 @@ func (p *Processor) Trigger() {
 	}
 }
 
+// SetOnSelectionPromoted registers a callback invoked whenever ProcessPending promotes one or more 精选 items.
+func (p *Processor) SetOnSelectionPromoted(fn func()) {
+	p.lifecycleMu.Lock()
+	p.onSelectionPromoted = fn
+	p.lifecycleMu.Unlock()
+}
+
 const pendingBatchSize = 200
 
 type stepOutcome int
@@ -119,8 +151,35 @@ func (p *Processor) ProcessPending(ctx context.Context) (domain.PipelineRunSumma
 	defer p.runMu.Unlock()
 
 	var summary domain.PipelineRunSummary
+	defer func() {
+		if summary.Selected > 0 {
+			p.lifecycleMu.Lock()
+			cb := p.onSelectionPromoted
+			p.lifecycleMu.Unlock()
+			if cb != nil {
+				cb()
+			}
+		}
+	}()
 
-	budget, err := p.store.GetBudgetStatus(ctx, p.clk.Now())
+	now := p.clk.Now()
+	if expiredCount, expErr := p.store.MarkExpiredMaterials(ctx, now); expErr != nil {
+		return summary, fmt.Errorf("mark expired materials before pipeline run: %w", expErr)
+	} else if expiredCount > 0 {
+		_, _ = p.store.RecordJobRun(ctx, domain.JobRunLog{
+			JobType:        domain.JobTypeExpiry,
+			TriggerMode:    domain.JobTriggerScheduled,
+			Status:         domain.JobRunStatusSuccess,
+			StartedAt:      now,
+			FinishedAt:     p.clk.Now(),
+			DurationMS:     0,
+			ProcessedCount: expiredCount,
+			Detail:         "处理前自动标记超 72 小时未处理资料为过期资料",
+		})
+	}
+
+	budgetNow := p.clk.Now()
+	budget, err := p.store.GetBudgetStatus(ctx, budgetNow)
 	if err != nil {
 		return summary, err
 	}
@@ -215,6 +274,13 @@ func (p *Processor) processMaterial(ctx context.Context, item store.PendingMater
 		if sel.ManualLocked {
 			lockedInterests[sel.InterestID] = struct{}{}
 		}
+	}
+
+	// 过期资料在任何一次付费调用之前用当前时钟复核一次：后台 pass 可能带着几秒前采样的
+	// 时钟在运行，而这期间资料可能已经跨过 72 小时窗口。
+	if mat.IsExpiredAt(p.clk.Now()) {
+		summary.ExpiredSkipped++
+		return outcomeContinue, nil
 	}
 
 	// Stage 1: Prescreen any mounted enabled per_item interests that do not yet have a verdict
@@ -367,6 +433,13 @@ func (p *Processor) processSelection(
 	summary *domain.PipelineRunSummary,
 ) stepOutcome {
 	if sel.ManualLocked {
+		return outcomeContinue
+	}
+	// 过期资料绝不再进入付费的评分与写作。这里是评分/写作调用的唯一出口，把复核放在
+	// 这一层，就不必依赖每个调用方各自记得复核：后台 pass 带进来的时钟可能已过期，
+	// 跨领域的待评分选择也可能在被标记为过期之后才轮到。
+	if mat.IsExpiredAt(p.clk.Now()) {
+		summary.ExpiredSkipped++
 		return outcomeContinue
 	}
 	// Per-interest event deduplication:

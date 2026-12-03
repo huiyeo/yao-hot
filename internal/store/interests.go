@@ -25,14 +25,18 @@ func (s *Store) CreateInterest(ctx context.Context, in domain.Interest, now time
 	}
 	ts := now.In(clock.ShanghaiLocation).Format(time.RFC3339Nano)
 	enabledInt := boolToInt(in.Enabled)
+	rssToken, err := generateRSSToken()
+	if err != nil {
+		return domain.Interest{}, fmt.Errorf("generate interest rss token: %w", err)
+	}
 
 	res, err := s.db.ExecContext(ctx, `
 INSERT INTO interests (
 	name, slug, visibility, selection_mode, selection_prompt,
-	threshold_tier1, threshold_tier2, threshold_tier3, heat_min_sources, enabled, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	threshold_tier1, threshold_tier2, threshold_tier3, heat_min_sources, enabled, rss_token, created_at, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		in.Name, in.Slug, string(in.Visibility), string(in.SelectionMode), in.SelectionPrompt,
-		in.ThresholdTier1, in.ThresholdTier2, in.ThresholdTier3, in.HeatMinSources, enabledInt, ts, ts,
+		in.ThresholdTier1, in.ThresholdTier2, in.ThresholdTier3, in.HeatMinSources, enabledInt, rssToken, ts, ts,
 	)
 	if err != nil {
 		if isUniqueConstraint(err) {
@@ -83,6 +87,10 @@ FROM interests i`
 
 // UpdateInterest updates all mutable fields of a 关注领域.
 func (s *Store) UpdateInterest(ctx context.Context, in domain.Interest, now time.Time) (domain.Interest, error) {
+	prev, err := s.GetInterest(ctx, in.ID)
+	if err != nil {
+		return domain.Interest{}, err
+	}
 	if in.HeatMinSources <= 0 {
 		in.HeatMinSources = domain.DefaultHeatMinSources
 	}
@@ -107,6 +115,14 @@ WHERE id = ?`,
 	}
 	if affected == 0 {
 		return domain.Interest{}, ErrNotFound
+	}
+	if err := s.RebuildMaterialsFTS(ctx); err != nil {
+		return domain.Interest{}, fmt.Errorf("rebuild fts after interest update: %w", err)
+	}
+	if prev.Visibility != in.Visibility || prev.Enabled != in.Enabled {
+		if err := s.RefreshPublicDigests(ctx, now); err != nil {
+			return domain.Interest{}, fmt.Errorf("refresh public digests after interest update: %w", err)
+		}
 	}
 	return s.GetInterest(ctx, in.ID)
 }
@@ -181,6 +197,9 @@ func (s *Store) DeleteInterest(ctx context.Context, id int64) error {
 	}
 	if affected == 0 {
 		return ErrNotFound
+	}
+	if err := s.RefreshPublicDigests(ctx, time.Now()); err != nil {
+		return fmt.Errorf("refresh public digests after interest delete: %w", err)
 	}
 	return nil
 }

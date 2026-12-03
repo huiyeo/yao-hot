@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/huiyeo/yao-hot/internal/app"
+	"github.com/huiyeo/yao-hot/internal/backup"
 	"github.com/huiyeo/yao-hot/internal/clock"
 )
 
@@ -33,6 +34,23 @@ func WithMaxResponseBody(maxBytes int64) HarnessOption {
 func WithMaxFetchConcurrency(n int) HarnessOption {
 	return func(h *Harness) {
 		h.maxFetchConcurrency = n
+	}
+}
+
+// WithR2Config enables Cloudflare R2 backup against a mock S3 endpoint on ExternalMock.
+// If cfg.Endpoint is empty, it defaults to ExternalMock.URL + "/r2".
+func WithR2Config(cfg backup.R2Config) HarnessOption {
+	return func(h *Harness) {
+		h.r2Config = cfg
+		h.r2Enabled = true
+	}
+}
+
+// WithDefaultSeed enables the built-in first-boot four-domain seed import on this Harness.
+// By default, NewHarness disables default seeding so isolated feature tests start from an empty DB.
+func WithDefaultSeed() HarnessOption {
+	return func(h *Harness) {
+		h.seedDefaults = true
 	}
 }
 
@@ -55,6 +73,9 @@ type Harness struct {
 
 	maxResponseBody     int64
 	maxFetchConcurrency int
+	r2Config            backup.R2Config
+	r2Enabled           bool
+	seedDefaults        bool
 
 	extMu          sync.RWMutex
 	extRoutes      map[string]http.HandlerFunc
@@ -126,6 +147,11 @@ func (h *Harness) startApp() {
 		},
 	}
 
+	r2Cfg := h.r2Config
+	if h.r2Enabled && r2Cfg.Endpoint == "" {
+		r2Cfg.Endpoint = h.ExternalMock.URL + "/r2"
+	}
+
 	application, err := app.New(app.Config{
 		DBPath:              h.DBPath,
 		AdminPassword:       h.AdminPassword,
@@ -133,6 +159,8 @@ func (h *Harness) startApp() {
 		MaxResponseBody:     h.maxResponseBody,
 		MaxFetchConcurrency: h.maxFetchConcurrency,
 		JinaReaderBaseURL:   h.ExternalMock.URL + "/jina",
+		R2:                  r2Cfg,
+		DisableDefaultSeed:  !h.seedDefaults,
 		Clock:               h.Clock,
 		HTTPClient:          httpClient,
 	})
