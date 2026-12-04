@@ -1,5 +1,12 @@
 # AGENTS.md
 
+## 开发环境与本地检查
+
+本机工具路径、临时目录限制、`-race` 与推送方式见 `docs/agents/dev-env.md`。
+
+- Go 命令用 `script/go.ps1 <子命令>`，提交前用 `script/check.ps1`（gofmt + go vet + go test，与 CI 同一组命令）。
+- 推送用 `script/push.ps1 <ref>`。
+
 ## Agent skills
 
 ### Issue tracker

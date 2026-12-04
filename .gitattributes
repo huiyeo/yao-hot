@@ -1,0 +1,11 @@
+# 仓库内统一 LF。Windows 工作区若出现 CRLF，gofmt 会把每个文件都标成未格式化，
+# 本地格式化信号就失效了；shell 脚本在 Linux 上遇到 CRLF 也会直接不可执行。
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.db binary
+*.db-wal binary
+*.db-shm binary
+*.gz binary
