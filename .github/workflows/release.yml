@@ -43,7 +43,7 @@ jobs:
 
       - name: Check gofmt
         run: |
-          unformatted="$(gofmt -l $(git ls-files '*.go'))"
+          unformatted="$(git ls-files -z '*.go' | xargs -0 gofmt -l)"
           if [ -n "$unformatted" ]; then
             echo "gofmt 未格式化的文件："
             echo "$unformatted"
@@ -51,7 +51,10 @@ jobs:
           fi
 
       - name: Lint shell scripts
-        run: shellcheck deploy/update.sh
+        run: shellcheck deploy/update.sh script/update_sh_test.sh
+
+      - name: Test deploy script control flow
+        run: bash script/update_sh_test.sh
 
       - name: Run full test suite (including memory budget acceptance)
         run: go test -count=1 -v ./internal/app -run TestMemoryBudgetAndLoadAcceptance && go test -count=1 ./...

@@ -33,4 +33,4 @@ script/go.ps1 test -race ./internal/store
 
 ## 容器
 
-本机没有 Docker，镜像只由 GitHub Actions 在 `v*` tag 上构建并推送到 GHCR。本地能验证的是 `docker compose config` 之外的脚本逻辑（`deploy/update.sh` 用假 docker/curl 测过控制流），以及 Go 侧的测试。
+本机没有 Docker，镜像只由 GitHub Actions 在 `v*` tag 上构建并推送到 GHCR。本地能验证的是脚本逻辑：`script/update_sh_test.sh` 用假 docker/curl 跑遍 `deploy/update.sh` 的成功、拉取失败、启动失败、首次部署、同镜像与 VERSION 展开，CI 也会跑它。

@@ -35,8 +35,8 @@ set_image() {
 }
 
 wait_healthy() {
-  local i
-  for i in $(seq 1 "${HEALTH_TRIES}"); do
+  local deadline=$((SECONDS + HEALTH_TRIES))
+  while ((SECONDS < deadline)); do
     if curl -fsS "${HEALTH_URL}" >/dev/null 2>&1; then
       return 0
     fi
