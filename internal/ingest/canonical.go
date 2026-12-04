@@ -9,19 +9,19 @@ import (
 )
 
 var trackingQueryKeys = map[string]struct{}{
-	"fbclid":    {},
-	"gclid":     {},
-	"mc_cid":    {},
-	"mc_eid":    {},
-	"ref":       {},
-	"ref_src":   {},
-	"spm":       {},
-	"igshid":    {},
-	"yclid":     {},
-	"_hsenc":    {},
-	"_hsmi":     {},
-	"mkt_tok":   {},
-	"feature":   {},
+	"fbclid":  {},
+	"gclid":   {},
+	"mc_cid":  {},
+	"mc_eid":  {},
+	"ref":     {},
+	"ref_src": {},
+	"spm":     {},
+	"igshid":  {},
+	"yclid":   {},
+	"_hsenc":  {},
+	"_hsmi":   {},
+	"mkt_tok": {},
+	"feature": {},
 }
 
 // CanonicalizeURL normalizes a material URL for idempotent deduplication.

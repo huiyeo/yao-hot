@@ -1185,9 +1185,9 @@ WHERE id = ?`,
 // after members are moved, split, or detached from an event.
 func reconcileEventQualificationsTx(ctx context.Context, tx *sql.Tx, eventID int64, now time.Time) error {
 	type qualRow struct {
-		interestID  int64
-		repMatID    int64
-		minSources  int
+		interestID int64
+		repMatID   int64
+		minSources int
 	}
 	rows, err := tx.QueryContext(ctx, `
 SELECT q.interest_id, q.representative_material_id, i.heat_min_sources
@@ -1234,9 +1234,9 @@ ORDER BY src.tier ASC, length(trim(m.body)) DESC, em.occurred_at DESC, m.id ASC`
 			return fmt.Errorf("list remaining members for qualification (%d,%d): %w", eventID, q.interestID, err)
 		}
 		var (
-			bestRepID   int64
-			repStillIn  bool
-			sources48h  = make(map[int64]struct{})
+			bestRepID  int64
+			repStillIn bool
+			sources48h = make(map[int64]struct{})
 		)
 		for memRows.Next() {
 			var (

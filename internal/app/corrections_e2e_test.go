@@ -1115,7 +1115,3 @@ func TestManualCorrectionReviewRegressionsPrivacyMergeLogsAndQualifications(t *t
 		t.Fatalf("expected target-event member pubMat to have a merge_events correction log, got %+v", pubDiag.CorrectionLogs)
 	}
 }
-
-
-
-

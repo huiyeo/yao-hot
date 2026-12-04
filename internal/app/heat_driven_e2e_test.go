@@ -248,13 +248,13 @@ func TestHeatDrivenQualificationMemberReviewRepresentativeAndBlindScoring(t *tes
 	})
 
 	var (
-		mu               sync.Mutex
-		reviewCalls      int
-		scorePrompts     []string
-		scoredTitles     []string
-		writeCalls       int
-		writeTitles      []string
-		prescreenCalls   int
+		mu             sync.Mutex
+		reviewCalls    int
+		scorePrompts   []string
+		scoredTitles   []string
+		writeCalls     int
+		writeTitles    []string
+		prescreenCalls int
 	)
 
 	embedEndpoint := h.HandleExternal("/v1/embeddings", func(w http.ResponseWriter, r *http.Request) {
@@ -614,10 +614,10 @@ func TestHeatDrivenCrossDomainDiscoveryAndDedup(t *testing.T) {
 	})
 
 	var (
-		mu                  sync.Mutex
-		prescreenLog        []string
-		scoreCallsByKey     = map[string]int{}
-		writeCallsByKey     = map[string]int{}
+		mu              sync.Mutex
+		prescreenLog    []string
+		scoreCallsByKey = map[string]int{}
+		writeCallsByKey = map[string]int{}
 	)
 
 	embedEndpoint := h.HandleExternal("/v1/embeddings", func(w http.ResponseWriter, r *http.Request) {
@@ -988,12 +988,12 @@ func TestHeatDrivenBudgetCircuitBreakerAndMidFlightResume(t *testing.T) {
 		{"event_group", "mock-event-group-model", 25.0, 50.0},
 	} {
 		r, b := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+extra.step, map[string]any{
-			"base_url":           llmBase,
-			"model":              extra.model,
-			"api_key":            "sk-test",
-			"input_price_per_1m": extra.inP,
+			"base_url":            llmBase,
+			"model":               extra.model,
+			"api_key":             "sk-test",
+			"input_price_per_1m":  extra.inP,
 			"output_price_per_1m": extra.outP,
-			"enabled":            true,
+			"enabled":             true,
 		})
 		if r.StatusCode != http.StatusOK {
 			t.Fatalf("configure %s failed: %d %s", extra.step, r.StatusCode, string(b))

@@ -191,11 +191,11 @@ type EventDetail struct {
 
 // EmbeddingRecomputeSummary summarizes a 14-day embedding recomputation triggered from admin.
 type EmbeddingRecomputeSummary struct {
-	Model          string `json:"model"`
-	Scanned        int    `json:"scanned"`
-	Updated        int    `json:"updated"`
-	Failed         int    `json:"failed"`
-	EventsRefreshed int   `json:"events_refreshed"`
+	Model           string `json:"model"`
+	Scanned         int    `json:"scanned"`
+	Updated         int    `json:"updated"`
+	Failed          int    `json:"failed"`
+	EventsRefreshed int    `json:"events_refreshed"`
 }
 
 // HeatRefreshSummary summarizes a heat calculation and snapshot recording pass.

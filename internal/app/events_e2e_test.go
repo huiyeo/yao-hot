@@ -1293,8 +1293,8 @@ func TestTransientEventGroupFailureDefersDedupSafely(t *testing.T) {
 	})
 
 	var (
-		groupOutage    atomic.Bool
-		dupScoreCalls  atomic.Int32
+		groupOutage   atomic.Bool
+		dupScoreCalls atomic.Int32
 	)
 	llmBase := h.HandleExternal("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -1399,8 +1399,3 @@ func TestTransientEventGroupFailureDefersDedupSafely(t *testing.T) {
 		t.Fatalf("expected second report to be cleanly marked deduped after event_group recovery")
 	}
 }
-
-
-
-
-

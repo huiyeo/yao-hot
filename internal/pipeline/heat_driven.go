@@ -49,10 +49,10 @@ func (p *Processor) lockMaterial(materialID int64) func() {
 }
 
 // OnMaterialPersisted runs free post-ingest enrichment for each newly inserted 资料:
-// 1. Compute and persist the free embedding vector (never charges paid budget).
-// 2. For 资料 mounted exclusively to 热度驱动 关注领域 (or dual-mounted during 预算熔断),
-//    immediately group into a recent 14-day global 事件 via vector similarity (or lexical fallback)
-//    with zero paid model calls.
+//  1. Compute and persist the free embedding vector (never charges paid budget).
+//  2. For 资料 mounted exclusively to 热度驱动 关注领域 (or dual-mounted during 预算熔断),
+//     immediately group into a recent 14-day global 事件 via vector similarity (or lexical fallback)
+//     with zero paid model calls.
 func (p *Processor) OnMaterialPersisted(ctx context.Context, mat domain.Material) {
 	if mat.ID <= 0 {
 		return

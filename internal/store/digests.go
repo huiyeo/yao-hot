@@ -290,11 +290,11 @@ WHERE em.event_id IS NOT NULL
 	followUpByEvent := make(map[int64]digestFollowUp)
 	for fuRows.Next() {
 		var (
-			evID          int64
-			matID         int64
-			title         string
-			createdStr    string
-			manualUpdStr  string
+			evID         int64
+			matID        int64
+			title        string
+			createdStr   string
+			manualUpdStr string
 		)
 		if err := fuRows.Scan(&evID, &matID, &title, &createdStr, &manualUpdStr); err != nil {
 			_ = fuRows.Close()
@@ -611,11 +611,11 @@ func (s *Store) GetDailyDigest(ctx context.Context, digestDate string, ownerView
 	}
 
 	var (
-		out         domain.DailyDigest
-		startStr    string
-		endStr      string
-		triggerStr  string
-		genStr      string
+		out        domain.DailyDigest
+		startStr   string
+		endStr     string
+		triggerStr string
+		genStr     string
 	)
 	err := s.db.QueryRowContext(ctx, `
 SELECT digest_date, period_start, period_end, trigger_mode, generated_at

@@ -45,19 +45,19 @@ type MaterialDetail struct {
 
 // SearchResultItem represents a single FTS5 search hit visible to the caller.
 type SearchResultItem struct {
-	MaterialID   int64             `json:"material_id"`
-	DisplayTitle string            `json:"display_title"`
-	OriginalTitle string           `json:"original_title"`
-	ZhTitle      string            `json:"zh_title,omitempty"`
-	ZhSummary    string            `json:"zh_summary,omitempty"`
-	Snippet      string            `json:"snippet,omitempty"`
-	URL          string            `json:"url"`
-	SourceName   string            `json:"source_name"`
-	SourceTier   SourceTier        `json:"source_tier"`
-	PublishedAt  time.Time         `json:"published_at"`
-	Interests    []InterestSummary `json:"interests,omitempty"`
-	EventID      int64             `json:"event_id,omitempty"`
-	EventTitle   string            `json:"event_title,omitempty"`
+	MaterialID    int64             `json:"material_id"`
+	DisplayTitle  string            `json:"display_title"`
+	OriginalTitle string            `json:"original_title"`
+	ZhTitle       string            `json:"zh_title,omitempty"`
+	ZhSummary     string            `json:"zh_summary,omitempty"`
+	Snippet       string            `json:"snippet,omitempty"`
+	URL           string            `json:"url"`
+	SourceName    string            `json:"source_name"`
+	SourceTier    SourceTier        `json:"source_tier"`
+	PublishedAt   time.Time         `json:"published_at"`
+	Interests     []InterestSummary `json:"interests,omitempty"`
+	EventID       int64             `json:"event_id,omitempty"`
+	EventTitle    string            `json:"event_title,omitempty"`
 }
 
 // SearchResponse wraps the FTS5 search query results.

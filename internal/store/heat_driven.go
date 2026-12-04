@@ -394,11 +394,11 @@ ORDER BY em.occurred_at ASC, m.id ASC`, interestID, eventID, sqlCutoff)
 }
 
 // ApplyHeatEventMemberReview transactionally applies the event_group member review verdict:
-// - Marks roundupIDs as ROUNDUP (event_id = NULL, reviewed = 1).
-// - Detaches each removeID into its own standalone global 事件 (reviewed = 1).
-// - Marks kept members reviewed = 1, updates centroid/timestamps, and refreshes heat.
-// - Updates global events.title/summary only when allowTextUpdate is true (preventing private
-//   heat-driven reviews from overwriting guest-visible public event text).
+//   - Marks roundupIDs as ROUNDUP (event_id = NULL, reviewed = 1).
+//   - Detaches each removeID into its own standalone global 事件 (reviewed = 1).
+//   - Marks kept members reviewed = 1, updates centroid/timestamps, and refreshes heat.
+//   - Updates global events.title/summary only when allowTextUpdate is true (preventing private
+//     heat-driven reviews from overwriting guest-visible public event text).
 func (s *Store) ApplyHeatEventMemberReview(
 	ctx context.Context,
 	eventID int64,
@@ -559,9 +559,9 @@ INSERT OR IGNORE INTO material_selections (
 // ListCrossDomainTargetInterests returns all enabled 逐条评分 关注领域 eligible for cross-domain
 // prescreening from a qualified 热度驱动 事件's 代表资料.
 // It enforces:
-// 1. Visibility boundary: private-only 代表资料 only targets private 逐条评分 关注领域 (zero guest leak).
-// 2. Deduplication: skips interests already checked for this event, already prescreened for repMaterialID,
-//    or already having an active 精选 for this event.
+//  1. Visibility boundary: private-only 代表资料 only targets private 逐条评分 关注领域 (zero guest leak).
+//  2. Deduplication: skips interests already checked for this event, already prescreened for repMaterialID,
+//     or already having an active 精选 for this event.
 func (s *Store) ListCrossDomainTargetInterests(ctx context.Context, eventID, repMaterialID int64) ([]domain.Interest, error) {
 	pubVisible, err := s.isMaterialPubliclyVisible(ctx, repMaterialID)
 	if err != nil {

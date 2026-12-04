@@ -87,12 +87,12 @@ type EventGroupDecision struct {
 
 // EventMemberReviewDecision represents a validated batch membership review result for a 热度驱动 事件.
 type EventMemberReviewDecision struct {
-	EventTitle        string
-	EventSummary      string
-	KeepMaterialIDs   []int64
-	RemoveMaterialIDs []int64
+	EventTitle         string
+	EventSummary       string
+	KeepMaterialIDs    []int64
+	RemoveMaterialIDs  []int64
 	RoundupMaterialIDs []int64
-	Reason            string
+	Reason             string
 }
 
 // Gateway encapsulates OpenAI-compatible model invocations, token billing,

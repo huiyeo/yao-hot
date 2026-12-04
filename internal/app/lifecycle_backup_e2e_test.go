@@ -567,8 +567,8 @@ func TestLifecycle_R2DailyBackupUploadVerifyAnd30DayRetention(t *testing.T) {
 		lastModified time.Time
 	}
 	var (
-		s3Mu        sync.Mutex
-		objects     = map[string]mockObj{
+		s3Mu    sync.Mutex
+		objects = map[string]mockObj{
 			"backups/yao-hot-20261110-030000.db.gz": {data: []byte("old-35d"), lastModified: now.Add(-35 * 24 * time.Hour).UTC()},
 			"backups/yao-hot-20261205-030000.db.gz": {data: []byte("keep-10d"), lastModified: now.Add(-10 * 24 * time.Hour).UTC()},
 		}
@@ -748,9 +748,9 @@ func TestLifecycle_AdminJobsPageRunLogsAndScheduledCadence(t *testing.T) {
 
 	// Simulate an R2 failure first (500) to verify error summary is captured and displayed.
 	var (
-		r2Mu        sync.Mutex
-		failR2      = true
-		r2Uploaded  int
+		r2Mu       sync.Mutex
+		failR2     = true
+		r2Uploaded int
 	)
 	h.HandleExternalPrefix("/r2/yao-hot-jobs-bucket", func(w http.ResponseWriter, r *http.Request) {
 		r2Mu.Lock()
@@ -1117,4 +1117,3 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 		t.Fatalf("expected >72h pending (prescreened-only) material to be marked expired on /materials")
 	}
 }
-

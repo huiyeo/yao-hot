@@ -706,4 +706,3 @@ func TestDigest_GuestFallbackWhenWinningInterestFlipsPrivate(t *testing.T) {
 		t.Fatalf("owner should still see item under 公开领域A")
 	}
 }
-

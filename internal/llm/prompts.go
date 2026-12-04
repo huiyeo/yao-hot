@@ -275,5 +275,3 @@ func buildTranslateFullTextMessages(title, body string) []chatMessage {
 		{Role: "user", Content: userPrompt},
 	}
 }
-
-

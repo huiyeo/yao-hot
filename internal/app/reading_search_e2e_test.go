@@ -16,11 +16,11 @@ import (
 )
 
 // TestMaterialDetailVisibilityAndContent verifies Slice 1:
-// - Owner and guest can view visible material detail pages with Chinese title/summary/reason,
-//   original URL, source/publish time, visibility-filtered interests, and event link.
-// - Guest is strictly denied (404) when accessing a private-only material detail page or API.
-// - On a material shared across a public and a private interest, guest sees only the public interest
-//   and public selection without leaking private interest names or private selection content.
+//   - Owner and guest can view visible material detail pages with Chinese title/summary/reason,
+//     original URL, source/publish time, visibility-filtered interests, and event link.
+//   - Guest is strictly denied (404) when accessing a private-only material detail page or API.
+//   - On a material shared across a public and a private interest, guest sees only the public interest
+//     and public selection without leaking private interest names or private selection content.
 func TestMaterialDetailVisibilityAndContent(t *testing.T) {
 	h := testkit.NewHarness(t)
 	owner := h.LoginAsOwner()
@@ -196,12 +196,12 @@ func TestMaterialDetailVisibilityAndContent(t *testing.T) {
 }
 
 // TestOnDemandTranslationCacheDedupAndGuards verifies Slice 2:
-// - Ordinary (unselected, non-qualified-hot) materials cannot be translated by guests (403).
-// - Selected materials are NOT eagerly translated during pipeline run.
-// - Concurrent translation requests for the same material deduplicate to 1 upstream model call.
-// - Translation is persisted in SQLite, billed to monthly ledger (step=translate), and subsequent
-//   requests (including after restart) hit cache with 0 upstream calls.
-// - Budget circuit breaker (预算熔断) blocks new paid translations with clear Chinese message.
+//   - Ordinary (unselected, non-qualified-hot) materials cannot be translated by guests (403).
+//   - Selected materials are NOT eagerly translated during pipeline run.
+//   - Concurrent translation requests for the same material deduplicate to 1 upstream model call.
+//   - Translation is persisted in SQLite, billed to monthly ledger (step=translate), and subsequent
+//     requests (including after restart) hit cache with 0 upstream calls.
+//   - Budget circuit breaker (预算熔断) blocks new paid translations with clear Chinese message.
 func TestOnDemandTranslationCacheDedupAndGuards(t *testing.T) {
 	h := testkit.NewHarness(t)
 	owner := h.LoginAsOwner()
@@ -844,4 +844,3 @@ func TestHomeMorningFocusModalAndTranslationMotion(t *testing.T) {
 		}
 	}
 }
-

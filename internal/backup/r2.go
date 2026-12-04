@@ -169,9 +169,9 @@ func (b *R2Backuper) Run(ctx context.Context) (SnapshotBackupResult, error) {
 	deletedKeys, err := b.pruneOldSnapshots(ctx, objectKey, now)
 	if err != nil {
 		return SnapshotBackupResult{
-			ObjectKey: objectKey,
-			SizeBytes: sizeBytes,
-			Verified:  true,
+			ObjectKey:  objectKey,
+			SizeBytes:  sizeBytes,
+			Verified:   true,
 			VerifyInfo: verifyInfo,
 		}, fmt.Errorf("prune expired remote backups: %w", err)
 	}
