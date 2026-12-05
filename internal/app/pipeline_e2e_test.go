@@ -1205,7 +1205,7 @@ func TestLLMRetryAndOutOfBoundsScoreGuard(t *testing.T) {
 	for _, d := range diags {
 		if d.Material.Title == "重试与越界分测试资料" {
 			for _, sel := range d.Selections {
-				if sel.InterestName == "AI" && sel.Status == domain.SelectionStatusFailed && !sel.Selected && sel.LastError != "" {
+				if sel.InterestName == "AI" && sel.Status == domain.SelectionStatusFailed && !sel.Selected && strings.Contains(sel.LastError, "raw:") {
 					sawAIFailed = true
 				}
 				if sel.InterestName == "财经" && sel.Status == domain.SelectionStatusSelected && sel.Selected {

@@ -123,6 +123,13 @@ func buildBlindScoreMessages(in BlindMaterialInput) []chatMessage {
 	}
 }
 
+// buildBlindScoreStrictMessages 在基础盲评提示词上追加严格 JSON 约束，用于首次输出无法解析后的重试。
+func buildBlindScoreStrictMessages(in BlindMaterialInput) []chatMessage {
+	msgs := buildBlindScoreMessages(in)
+	msgs[0].Content += "\n\n【严格模式】上一次输出无法被解析为合法 JSON。请只输出一个 JSON 对象：禁止 Markdown 代码围栏、禁止任何解释性文字、禁止尾随逗号；score 必须是 0 到 100 的整数，reason 为简短中文。"
+	return msgs
+}
+
 func buildChineseWriteMessages(in BlindMaterialInput) []chatMessage {
 	var sys strings.Builder
 	sys.WriteString("你是信息聚合平台的中文编辑，负责为已入选「精选」的资料撰写中文展示内容。\n")

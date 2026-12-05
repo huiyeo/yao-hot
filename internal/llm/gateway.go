@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -272,21 +273,31 @@ func (g *Gateway) Prescreen(ctx context.Context, mat domain.Material, interests 
 // ScoreBlind executes one independent blind-scoring call for a (资料, 关注领域) pair.
 // BlindMaterialInput strictly excludes source name, source tier, thresholds, and URL.
 func (g *Gateway) ScoreBlind(ctx context.Context, in BlindMaterialInput, attempt int) (ScoreDecision, error) {
-	msgs := buildBlindScoreMessages(in)
+	dec, err := g.scoreBlindOnce(ctx, in, attempt, buildBlindScoreMessages(in))
+	if err == nil {
+		return dec, nil
+	}
+	if errors.Is(err, ErrInvalidModelOutput) {
+		// 结构修复仍失败后，用更严格的提示词重试一次；仍失败才把错误上抛给处理器标记失败。
+		return g.scoreBlindOnce(ctx, in, attempt, buildBlindScoreStrictMessages(in))
+	}
+	return ScoreDecision{}, err
+}
+
+func (g *Gateway) scoreBlindOnce(ctx context.Context, in BlindMaterialInput, attempt int, msgs []chatMessage) (ScoreDecision, error) {
 	raw, err := g.invokePaidChat(ctx, domain.ModelStepScore, &in.MaterialID, &in.InterestID, attempt, 0.2, msgs)
 	if err != nil {
 		return ScoreDecision{}, err
 	}
-
 	var parsed struct {
 		Score  *int   `json:"score"`
 		Reason string `json:"reason"`
 	}
 	if err := unmarshalModelJSON(raw, &parsed); err != nil {
-		return ScoreDecision{}, fmt.Errorf("%w: score json: %v", ErrInvalidModelOutput, err)
+		return ScoreDecision{}, fmt.Errorf("%w: score json: %v (raw: %s)", ErrInvalidModelOutput, err, rawExcerpt(raw))
 	}
 	if parsed.Score == nil || *parsed.Score < 0 || *parsed.Score > 100 {
-		return ScoreDecision{}, fmt.Errorf("%w: score out of [0,100]", ErrInvalidModelOutput)
+		return ScoreDecision{}, fmt.Errorf("%w: score out of [0,100] (raw: %s)", ErrInvalidModelOutput, rawExcerpt(raw))
 	}
 	return ScoreDecision{
 		Score:  *parsed.Score,
@@ -308,7 +319,7 @@ func (g *Gateway) WriteChinese(ctx context.Context, in BlindMaterialInput) (Writ
 		SelectionReason string `json:"selection_reason"`
 	}
 	if err := unmarshalModelJSON(raw, &parsed); err != nil {
-		return WriteOutput{}, fmt.Errorf("%w: write json: %v", ErrInvalidModelOutput, err)
+		return WriteOutput{}, fmt.Errorf("%w: write json: %v (raw: %s)", ErrInvalidModelOutput, err, rawExcerpt(raw))
 	}
 	out := WriteOutput{
 		ZhTitle:         strings.TrimSpace(parsed.ZhTitle),
@@ -717,10 +728,13 @@ func buildEmbeddingsEndpoint(baseURL string) string {
 	return trimmed + "/embeddings"
 }
 
-func unmarshalModelJSON(raw string, dst any) error {
+var trailingCommaRe = regexp.MustCompile(`,(\s*[}\]])`)
+
+// stripJSONFences 去掉 Markdown 代码围栏并裁剪首尾空白。
+func stripJSONFences(raw string) string {
 	s := strings.TrimSpace(raw)
 	if strings.HasPrefix(s, "```") {
-		if idx := strings.Index(s, "\n"); idx >= 0 {
+		if idx := strings.IndexByte(s, '\n'); idx >= 0 {
 			s = s[idx+1:]
 		}
 		if end := strings.LastIndex(s, "```"); end >= 0 {
@@ -728,13 +742,60 @@ func unmarshalModelJSON(raw string, dst any) error {
 		}
 		s = strings.TrimSpace(s)
 	}
-	if err := json.Unmarshal([]byte(s), dst); err == nil {
+	return s
+}
+
+// removeTrailingCommas 去掉对象/数组闭合前的尾随逗号，例如 {"a":1,} 与 [1,2,]。
+func removeTrailingCommas(s string) string {
+	return trailingCommaRe.ReplaceAllString(s, "$1")
+}
+
+// fixMismatchedClosing 处理以 ] 结尾却以 { 开头的对象（线上 ']' 形态），把末尾的 ] 换成 }。
+func fixMismatchedClosing(s string) string {
+	trimmed := strings.TrimRight(s, " \t\r\n")
+	if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "]") {
+		return trimmed[:len(trimmed)-1] + "}"
+	}
+	return s
+}
+
+// decodeFirstJSON 用 json.Decoder 解析首个合法 JSON 值，忽略其后的多余文本，
+// 并在首次失败后尝试去掉尾随逗号、修正错配的结尾括号。
+func decodeFirstJSON(s string, dst any) error {
+	if strings.TrimSpace(s) == "" {
+		return errors.New("empty input")
+	}
+	if err := json.NewDecoder(strings.NewReader(s)).Decode(dst); err == nil {
 		return nil
 	}
-	start := strings.IndexByte(s, '{')
-	end := strings.LastIndexByte(s, '}')
-	if start >= 0 && end > start {
-		return json.Unmarshal([]byte(s[start:end+1]), dst)
+	fixed := removeTrailingCommas(s)
+	fixed = fixMismatchedClosing(fixed)
+	return json.NewDecoder(strings.NewReader(fixed)).Decode(dst)
+}
+
+// unmarshalModelJSON 先剥代码围栏，再解析首个完整 JSON 对象；对尾随逗号与常见多余字符做结构化修复。
+func unmarshalModelJSON(raw string, dst any) error {
+	base := stripJSONFences(raw)
+	if err := decodeFirstJSON(base, dst); err == nil {
+		return nil
+	}
+	// 允许 JSON 对象前后夹带解释性文字：从第一个 { 开始再试一次。
+	if start := strings.IndexByte(base, '{'); start > 0 {
+		if err := decodeFirstJSON(base[start:], dst); err == nil {
+			return nil
+		}
 	}
 	return errors.New("no valid JSON object found")
+}
+
+// rawExcerpt 返回原始模型输出的单行摘要，供失败记录与诊断展示。
+func rawExcerpt(raw string) string {
+	s := strings.TrimSpace(strings.ReplaceAll(raw, "\n", " "))
+	if len(s) > 300 {
+		s = s[:300] + "…"
+	}
+	if s == "" {
+		s = "<empty>"
+	}
+	return s
 }
