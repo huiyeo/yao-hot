@@ -395,6 +395,7 @@ type SelectedCard struct {
 	InterestID      int64                  `json:"interest_id"`
 	InterestName    string                 `json:"interest_name"`
 	InterestSlug    string                 `json:"interest_slug"`
+	InterestColor   string                 `json:"interest_color"`
 	InterestVis     Visibility             `json:"interest_visibility"`
 	ZhTitle         string                 `json:"zh_title"`
 	OriginalTitle   string                 `json:"original_title"`

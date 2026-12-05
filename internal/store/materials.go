@@ -171,7 +171,7 @@ LIMIT ?`
 
 func (s *Store) listInterestsBySource(ctx context.Context, ownerView bool) (map[int64][]domain.InterestSummary, error) {
 	query := `
-SELECT si.source_id, i.id, i.name, i.slug, i.visibility
+SELECT si.source_id, i.id, i.name, i.slug, i.color, i.visibility
 FROM source_interests si
 JOIN interests i ON i.id = si.interest_id`
 	if !ownerView {
@@ -192,7 +192,7 @@ JOIN interests i ON i.id = si.interest_id`
 			summary  domain.InterestSummary
 			visStr   string
 		)
-		if err := rows.Scan(&sourceID, &summary.ID, &summary.Name, &summary.Slug, &visStr); err != nil {
+		if err := rows.Scan(&sourceID, &summary.ID, &summary.Name, &summary.Slug, &summary.Color, &visStr); err != nil {
 			return nil, err
 		}
 		summary.Visibility = domain.Visibility(visStr)

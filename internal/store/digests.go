@@ -640,7 +640,7 @@ WHERE digest_date = ?`, digestDate).Scan(&out.DigestDate, &startStr, &endStr, &t
 	out.Columns = []domain.DailyDigestColumn{}
 
 	query := `
-SELECT d.id, d.digest_date, d.interest_id, i.name, i.slug, i.visibility,
+SELECT d.id, d.digest_date, d.interest_id, i.name, i.slug, i.color, i.visibility,
        d.event_id, e.title, e.seed_material_id,
        d.material_id, d.selection_id, d.score,
        d.zh_title, m.title, d.zh_summary, d.selection_reason,
@@ -685,7 +685,7 @@ ORDER BY d.interest_id ASC, d.rank_in_interest ASC, d.id ASC`
 			fuMatID     sql.NullInt64
 		)
 		if err := rows.Scan(
-			&item.ID, &item.DigestDate, &item.InterestID, &item.InterestName, &item.InterestSlug, &visStr,
+			&item.ID, &item.DigestDate, &item.InterestID, &item.InterestName, &item.InterestSlug, &item.InterestColor, &visStr,
 			&evID, &evTitle, &evSeedID,
 			&item.MaterialID, &selID, &item.Score,
 			&item.ZhTitle, &item.OriginalTitle, &item.ZhSummary, &item.SelectionReason,
@@ -721,6 +721,7 @@ ORDER BY d.interest_id ASC, d.rank_in_interest ASC, d.id ASC`
 				InterestID:         item.InterestID,
 				InterestName:       item.InterestName,
 				InterestSlug:       item.InterestSlug,
+				InterestColor:      item.InterestColor,
 				InterestVisibility: item.InterestVisibility,
 				Items:              []domain.DailyDigestItem{},
 			})

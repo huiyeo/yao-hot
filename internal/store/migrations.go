@@ -595,6 +595,36 @@ WHERE name = '端传媒公开内容' AND url = 'https://theinitium.com/newsfeed/
 ALTER TABLE job_run_logs ADD COLUMN artifact_size_bytes INTEGER NOT NULL DEFAULT 0;
 `,
 	},
+	{
+		version: 19,
+		name:    "interest_color",
+		sql: `
+-- 关注领域标识色，取值限定为八色调色板。存量关注领域按名称回填四个初始领域的固定颜色，
+-- 其余按创建时间先后依次取尚未使用的调色板颜色（八色用尽后重复使用靛蓝）。
+ALTER TABLE interests ADD COLUMN color TEXT NOT NULL DEFAULT '' CHECK (color IN (
+	'#2563eb', '#7c3aed', '#d97706', '#dc2626', '#0891b2', '#059669', '#db2777', '#4f46e5', ''
+));
+UPDATE interests SET color = '#2563eb' WHERE name = 'AI';
+UPDATE interests SET color = '#7c3aed' WHERE name = '财经';
+UPDATE interests SET color = '#d97706' WHERE name = '国际新闻';
+UPDATE interests SET color = '#dc2626' WHERE name = '中国新闻';
+UPDATE interests SET color = (
+	SELECT q.color FROM (
+		SELECT 0 AS pos, '#2563eb' AS color
+		UNION ALL SELECT 1, '#7c3aed' UNION ALL SELECT 2, '#d97706' UNION ALL SELECT 3, '#dc2626'
+		UNION ALL SELECT 4, '#0891b2' UNION ALL SELECT 5, '#059669' UNION ALL SELECT 6, '#db2777'
+		UNION ALL SELECT 7, '#4f46e5'
+	) q
+	WHERE q.pos = (SELECT COUNT(1) FROM interests t
+		WHERE t.color = ''
+		  AND (t.created_at < interests.created_at OR (t.created_at = interests.created_at AND t.id < interests.id)))
+	  AND q.color NOT IN (SELECT color FROM interests WHERE color <> '')
+	ORDER BY q.pos ASC LIMIT 1
+)
+WHERE color = '';
+UPDATE interests SET color = '#4f46e5' WHERE color = '';
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

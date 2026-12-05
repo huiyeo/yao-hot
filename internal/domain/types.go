@@ -141,6 +141,7 @@ type Interest struct {
 	ID              int64         `json:"id"`
 	Name            string        `json:"name"`
 	Slug            string        `json:"slug"`
+	Color           string        `json:"color"`
 	Visibility      Visibility    `json:"visibility"`
 	SelectionMode   SelectionMode `json:"selection_mode"`
 	SelectionPrompt string        `json:"selection_prompt"`
@@ -170,6 +171,7 @@ type InterestSummary struct {
 	ID         int64      `json:"id"`
 	Name       string     `json:"name"`
 	Slug       string     `json:"slug"`
+	Color      string     `json:"color"`
 	Visibility Visibility `json:"visibility"`
 }
 

@@ -864,7 +864,7 @@ WHERE em.event_id = ?`
 
 func (s *Store) listSelectionsForEvent(ctx context.Context, eventID int64, ownerView bool) ([]domain.SelectedCard, error) {
 	query := `
-SELECT sel.id, sel.material_id, i.id, i.name, i.slug, i.visibility,
+SELECT sel.id, sel.material_id, i.id, i.name, i.slug, i.color, i.visibility,
        sel.zh_title, m.title, sel.zh_summary, sel.selection_reason, sel.average_score,
        src.name, src.tier, m.url, m.published_at, sel.updated_at, em.relation
 FROM event_materials em
@@ -899,7 +899,7 @@ WHERE em.event_id = ?
 			relStr      string
 		)
 		if err := rows.Scan(
-			&card.SelectionID, &card.MaterialID, &card.InterestID, &card.InterestName, &card.InterestSlug, &visStr,
+			&card.SelectionID, &card.MaterialID, &card.InterestID, &card.InterestName, &card.InterestSlug, &card.InterestColor, &visStr,
 			&card.ZhTitle, &card.OriginalTitle, &card.ZhSummary, &card.SelectionReason, &card.AverageScore,
 			&card.SourceName, &tierInt, &card.URL, &pubStr, &selectedStr, &relStr,
 		); err != nil {

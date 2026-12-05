@@ -742,7 +742,7 @@ LIMIT ?`, afterSelID, limit)
 			&mat.ID, &mat.SourceID, &mat.SourceName, &tierInt,
 			&mat.Title, &mat.URL, &mat.CanonicalURL, &mat.ContentFingerprint, &mat.Body,
 			&pubStr, &colStr, &expiredStr, &cleanedStr,
-			&it.ID, &it.Name, &it.Slug, &visStr, &modeStr, &it.SelectionPrompt,
+			&it.ID, &it.Name, &it.Slug, &it.Color, &visStr, &modeStr, &it.SelectionPrompt,
 			&it.ThresholdTier1, &it.ThresholdTier2, &it.ThresholdTier3, &it.HeatMinSources,
 			&enabledInt, &itCreated, &itUpdated,
 			&eventID,

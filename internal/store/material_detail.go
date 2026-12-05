@@ -121,7 +121,7 @@ ON CONFLICT(material_id) DO UPDATE SET
 
 func (s *Store) listVisibleInterestsForMaterial(ctx context.Context, materialID, sourceID int64, ownerView bool) ([]domain.InterestSummary, error) {
 	query := `
-SELECT DISTINCT i.id, i.name, i.slug, i.visibility
+SELECT DISTINCT i.id, i.name, i.slug, i.color, i.visibility
 FROM interests i
 WHERE (
 	EXISTS (
@@ -151,7 +151,7 @@ WHERE (
 			it     domain.InterestSummary
 			visStr string
 		)
-		if err := rows.Scan(&it.ID, &it.Name, &it.Slug, &visStr); err != nil {
+		if err := rows.Scan(&it.ID, &it.Name, &it.Slug, &it.Color, &visStr); err != nil {
 			return nil, err
 		}
 		it.Visibility = domain.Visibility(visStr)
@@ -162,7 +162,7 @@ WHERE (
 
 func (s *Store) listVisibleSelectionsForMaterial(ctx context.Context, materialID int64, ownerView bool) ([]domain.MaterialDetailSelection, error) {
 	query := `
-SELECT sel.id, i.id, i.name, i.slug, i.visibility,
+SELECT sel.id, i.id, i.name, i.slug, i.color, i.visibility,
        sel.zh_title, sel.zh_summary, sel.selection_reason, sel.average_score, sel.updated_at
 FROM material_selections sel
 JOIN interests i ON i.id = sel.interest_id
@@ -190,7 +190,7 @@ WHERE sel.material_id = ?
 			selectedStr string
 		)
 		if err := rows.Scan(
-			&item.SelectionID, &item.InterestID, &item.InterestName, &item.InterestSlug, &visStr,
+			&item.SelectionID, &item.InterestID, &item.InterestName, &item.InterestSlug, &item.InterestColor, &visStr,
 			&item.ZhTitle, &item.ZhSummary, &item.SelectionReason, &item.AverageScore, &selectedStr,
 		); err != nil {
 			return nil, err

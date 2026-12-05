@@ -155,7 +155,7 @@ ORDER BY i.id ASC`)
 			token       string
 		)
 		if err := rows.Scan(
-			&it.ID, &it.Name, &it.Slug, &vis, &mode, &it.SelectionPrompt,
+			&it.ID, &it.Name, &it.Slug, &it.Color, &vis, &mode, &it.SelectionPrompt,
 			&it.ThresholdTier1, &it.ThresholdTier2, &it.ThresholdTier3, &it.HeatMinSources,
 			&enabledInt, &createdText, &updatedText, &token,
 		); err != nil {
@@ -220,7 +220,7 @@ func (s *Store) GetInterestBySlugAndRSSToken(ctx context.Context, slug, candidat
 SELECT `+interestSelectColumns+`, i.rss_token
 FROM interests i
 WHERE i.slug = ? AND i.enabled = 1`, slug).Scan(
-		&it.ID, &it.Name, &it.Slug, &vis, &mode, &it.SelectionPrompt,
+		&it.ID, &it.Name, &it.Slug, &it.Color, &vis, &mode, &it.SelectionPrompt,
 		&it.ThresholdTier1, &it.ThresholdTier2, &it.ThresholdTier3, &it.HeatMinSources,
 		&enabledInt, &createdText, &updatedText, &storedToken,
 	)

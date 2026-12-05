@@ -12,6 +12,7 @@ import (
 type interestPayload struct {
 	Name            string               `json:"name"`
 	Slug            string               `json:"slug"`
+	Color           string               `json:"color"`
 	Visibility      domain.Visibility    `json:"visibility"`
 	SelectionMode   domain.SelectionMode `json:"selection_mode"`
 	SelectionPrompt string               `json:"selection_prompt"`
@@ -34,6 +35,10 @@ func normalizeInterestPayload(p interestPayload) (domain.Interest, error) {
 	}
 	if !vis.Valid() {
 		return domain.Interest{}, errors.New("invalid visibility")
+	}
+	color := strings.TrimSpace(p.Color)
+	if color != "" && !domain.ValidInterestColor(color) {
+		return domain.Interest{}, errors.New("invalid color")
 	}
 	mode := p.SelectionMode
 	if mode == "" {
@@ -77,6 +82,7 @@ func normalizeInterestPayload(p interestPayload) (domain.Interest, error) {
 	return domain.Interest{
 		Name:            name,
 		Slug:            slug,
+		Color:           color,
 		Visibility:      vis,
 		SelectionMode:   mode,
 		SelectionPrompt: p.SelectionPrompt,
@@ -136,6 +142,7 @@ func (s *Server) handleCreateInterestForm(w http.ResponseWriter, r *http.Request
 	p := interestPayload{
 		Name:            r.FormValue("name"),
 		Slug:            r.FormValue("slug"),
+		Color:           r.FormValue("color"),
 		Visibility:      domain.Visibility(r.FormValue("visibility")),
 		SelectionMode:   domain.SelectionMode(r.FormValue("selection_mode")),
 		SelectionPrompt: r.FormValue("selection_prompt"),
