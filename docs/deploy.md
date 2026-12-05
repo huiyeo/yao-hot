@@ -47,7 +47,7 @@ sudo nano /etc/yao-hot/yao-hot.env
 必填项：
 
 - `YAO_HOT_ADMIN_PASSWORD`：站主登录密码
-- `YAO_HOT_SESSION_SECRET`：使用 `openssl rand -hex 32` 生成
+- `YAO_HOT_SESSION_SECRET`：使用 `openssl rand -hex 32` 生成。模板里的 `replace-with-openssl-rand-hex-32` 会让服务在启动时直接报错；留空则每次启动随机生成，重启后站主会话失效。
 - `YAO_HOT_PUBLIC_BASE_URL=https://hot.524070.xyz`
 - `YAO_HOT_COOKIE_SECURE=true`
 - Cloudflare R2 备份凭据（`YAO_HOT_R2_*`）

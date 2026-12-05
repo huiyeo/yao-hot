@@ -37,6 +37,11 @@ type Config struct {
 	HTTPClient               *http.Client
 }
 
+// PlaceholderSessionSecret is the session secret shipped in
+// deploy/yao-hot.env.example. Starting with it would sign owner sessions with a
+// value published in the repository, so New refuses it.
+const PlaceholderSessionSecret = "replace-with-openssl-rand-hex-32"
+
 // App is the top-level runnable yao-hot application.
 type App struct {
 	store     *store.Store
@@ -50,6 +55,9 @@ type App struct {
 func New(cfg Config) (*App, error) {
 	if cfg.DBPath == "" {
 		return nil, errors.New("DBPath is required")
+	}
+	if cfg.SessionSecret == PlaceholderSessionSecret {
+		return nil, errors.New("SessionSecret is still the placeholder from deploy/yao-hot.env.example; generate one with openssl rand -hex 32")
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = clock.RealClock{}
