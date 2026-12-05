@@ -4,8 +4,8 @@
 
 本机工具路径、临时目录限制、`-race` 与推送方式见 `docs/agents/dev-env.md`。
 
-- Go 命令：Windows 用 `script/go.ps1 <子命令>`、提交前 `script/check.ps1`；Linux/WSL 主机没有 `pwsh`，直接用 `go`、`gofmt`，提交前用 `script/check.sh`（两者都是 gofmt + go vet + go test，与 CI 同一组命令）。
-- 推送用 `script/push.ps1 <ref>`。
+- Go 命令：Windows 用 `script/go.ps1 <子命令>`、提交前 `script/check.ps1`；Linux/WSL 主机没有 `pwsh`，直接用 `go`、`gofmt`，提交前用 `script/check.sh`（gofmt + go vet + shellcheck（已安装时）+ `bash script/update_sh_test.sh` + go test，覆盖 CI 的本地可跑部分；`actionlint` 仅 CI 跑）。
+- 推送用 `script/push.ps1 <ref>`；Linux 上用 `git push`，并先执行一次 `git config core.hooksPath .githooks` 启用 `.githooks/pre-push` 检查。
 
 ## Agent skills
 
@@ -20,3 +20,7 @@
 ### Domain docs
 
 单上下文布局（根目录 `GLOSSARY.md` 加 `docs/adr/`）。详见 `docs/agents/domain.md`。
+
+### Code review
+
+审查与关单前读 `CODING_STANDARDS.md`；implement 完成后、关闭 issue 前跑一次 `/code-review`（Standards + Spec），并等该提交 CI 变绿再关单。
