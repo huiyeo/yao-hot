@@ -126,6 +126,8 @@ client.chat.completions.create(
 ```
 
 - 思考模式下 `temperature`、`presence_penalty`、`frequency_penalty` 不生效：传入不会报错，但会被忽略。
+- 后台「模型与预算」为每个步骤提供「开启思考模式」勾选与「思考强度」下拉（`low`/`high`/`max`，留空用服务端默认）。预筛、评分、事件归组、事件复核、翻译默认关闭思考（发送 `{"thinking": {"type": "disabled"}}`），中文写作默认开启且强度 `high`。
+- `thinking` 与 `reasoning_effort` 只在 Base URL 为 `api.deepseek.com` 的端点发送；其它兼容端点自动省略，避免被当作未知参数拒绝。每次请求同时发送 `max_tokens`（默认 8192）以避免 JSON 输出被截断。
 
 #### 价目（人民币，每百万 tokens）
 

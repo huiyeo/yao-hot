@@ -98,22 +98,34 @@ type ModelPriceCNY struct {
 
 // ModelStepConfig stores the OpenAI-compatible endpoint, credentials, and token pricing for one step.
 type ModelStepConfig struct {
-	Step          ModelStep
-	BaseURL       string
-	Model         string
-	APIKey        string
-	TieredPricing bool
-	PeakPrice     ModelPriceCNY
-	OffpeakPrice  ModelPriceCNY
-	FreeModel     bool
-	Enabled       bool
-	UpdatedAt     time.Time
+	Step            ModelStep
+	BaseURL         string
+	Model           string
+	APIKey          string
+	TieredPricing   bool
+	PeakPrice       ModelPriceCNY
+	OffpeakPrice    ModelPriceCNY
+	FreeModel       bool
+	ThinkingEnabled bool
+	ReasoningEffort string
+	Enabled         bool
+	UpdatedAt       time.Time
 }
 
 // pricesAllZero reports whether all six configured prices are zero.
 func (c ModelStepConfig) pricesAllZero() bool {
 	return c.PeakPrice.CacheHitInputPer1M == 0 && c.PeakPrice.CacheMissInputPer1M == 0 && c.PeakPrice.OutputPer1M == 0 &&
 		c.OffpeakPrice.CacheHitInputPer1M == 0 && c.OffpeakPrice.CacheMissInputPer1M == 0 && c.OffpeakPrice.OutputPer1M == 0
+}
+
+// ValidReasoningEffort 报告思考强度取值是否合法（空字符串表示使用服务端默认）。
+func ValidReasoningEffort(effort string) bool {
+	switch effort {
+	case "", "low", "high", "max":
+		return true
+	default:
+		return false
+	}
 }
 
 // ZeroPricedPaid reports whether this is an enabled, non-free paid step whose prices are all zero.
@@ -201,6 +213,8 @@ type ModelStepConfigView struct {
 	OffpeakCacheMissInputPer1M float64   `json:"offpeak_cache_miss_input_per_1m"`
 	OffpeakOutputPer1M         float64   `json:"offpeak_output_per_1m"`
 	FreeModel                  bool      `json:"free_model"`
+	ThinkingEnabled            bool      `json:"thinking_enabled"`
+	ReasoningEffort            string    `json:"reasoning_effort"`
 	Enabled                    bool      `json:"enabled"`
 	UpdatedAt                  time.Time `json:"updated_at,omitempty"`
 }
@@ -222,6 +236,8 @@ func (c ModelStepConfig) View() ModelStepConfigView {
 		OffpeakCacheMissInputPer1M: c.OffpeakPrice.CacheMissInputPer1M,
 		OffpeakOutputPer1M:         c.OffpeakPrice.OutputPer1M,
 		FreeModel:                  c.FreeModel,
+		ThinkingEnabled:            c.ThinkingEnabled,
+		ReasoningEffort:            c.ReasoningEffort,
 		Enabled:                    c.Enabled,
 		UpdatedAt:                  c.UpdatedAt,
 	}

@@ -22,6 +22,8 @@ type modelConfigPayload struct {
 	OffpeakCacheMissInputPer1M *float64 `json:"offpeak_cache_miss_input_per_1m"`
 	OffpeakOutputPer1M         *float64 `json:"offpeak_output_per_1m"`
 	FreeModel                  *bool    `json:"free_model"`
+	ThinkingEnabled            *bool    `json:"thinking_enabled"`
+	ReasoningEffort            *string  `json:"reasoning_effort"`
 	Enabled                    *bool    `json:"enabled"`
 }
 
@@ -94,17 +96,31 @@ func (s *Server) handleUpdateModelAPI(w http.ResponseWriter, r *http.Request) {
 	if p.FreeModel != nil {
 		free = *p.FreeModel
 	}
+	thinking := false
+	if p.ThinkingEnabled != nil {
+		thinking = *p.ThinkingEnabled
+	}
+	effort := ""
+	if p.ReasoningEffort != nil {
+		effort = strings.TrimSpace(*p.ReasoningEffort)
+	}
+	if !domain.ValidReasoningEffort(effort) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "reasoning_effort 必须是 low、high、max 或留空"})
+		return
+	}
 
 	cfg := domain.ModelStepConfig{
-		Step:          step,
-		BaseURL:       strings.TrimSpace(p.BaseURL),
-		Model:         strings.TrimSpace(p.Model),
-		APIKey:        strings.TrimSpace(p.APIKey),
-		TieredPricing: tiered,
-		PeakPrice:     peak,
-		OffpeakPrice:  offpeak,
-		FreeModel:     free,
-		Enabled:       enabled,
+		Step:            step,
+		BaseURL:         strings.TrimSpace(p.BaseURL),
+		Model:           strings.TrimSpace(p.Model),
+		APIKey:          strings.TrimSpace(p.APIKey),
+		TieredPricing:   tiered,
+		PeakPrice:       peak,
+		OffpeakPrice:    offpeak,
+		FreeModel:       free,
+		ThinkingEnabled: thinking,
+		ReasoningEffort: effort,
+		Enabled:         enabled,
 	}
 	if cfg.ZeroPricedPaid() {
 		writeJSON(w, http.StatusBadRequest, map[string]string{

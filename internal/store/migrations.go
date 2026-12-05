@@ -565,6 +565,17 @@ ALTER TABLE model_usage_logs ADD COLUMN cache_miss_input_tokens INTEGER;
 ALTER TABLE model_configs ADD COLUMN free_model INTEGER NOT NULL DEFAULT 0 CHECK (free_model IN (0, 1));
 `,
 	},
+	{
+		version: 16,
+		name:    "model_config_thinking",
+		sql: `
+-- 每步思考模式配置：thinking_enabled 控制是否发送 thinking，reasoning_effort 为 low/high/max（空为服务端默认）。
+-- 默认关闭思考；中文写作步骤默认开启并使用 high（与既有写作生成质量相当）。
+ALTER TABLE model_configs ADD COLUMN thinking_enabled INTEGER NOT NULL DEFAULT 0 CHECK (thinking_enabled IN (0, 1));
+ALTER TABLE model_configs ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT '';
+UPDATE model_configs SET thinking_enabled = 1, reasoning_effort = 'high' WHERE step = 'write';
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

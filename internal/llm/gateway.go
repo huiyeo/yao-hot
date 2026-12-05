@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -39,10 +40,51 @@ type chatMessage struct {
 }
 
 type chatCompletionRequest struct {
-	Model          string            `json:"model"`
-	Messages       []chatMessage     `json:"messages"`
-	Temperature    float64           `json:"temperature"`
-	ResponseFormat map[string]string `json:"response_format,omitempty"`
+	Model           string            `json:"model"`
+	Messages        []chatMessage     `json:"messages"`
+	Temperature     float64           `json:"temperature"`
+	ResponseFormat  map[string]string `json:"response_format,omitempty"`
+	MaxTokens       int               `json:"max_tokens,omitempty"`
+	Thinking        *chatThinking     `json:"thinking,omitempty"`
+	ReasoningEffort string            `json:"reasoning_effort,omitempty"`
+}
+
+// chatThinking 是 DeepSeek 思考模式开关，关闭时序列化为 {"type":"disabled"}。
+type chatThinking struct {
+	Type string `json:"type"`
+}
+
+const defaultMaxTokens = 8192
+
+// isDeepSeekEndpoint 判断 base URL 是否指向 DeepSeek 官方端点，只有它接受 thinking / reasoning_effort。
+func isDeepSeekEndpoint(baseURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "api.deepseek.com" || strings.HasSuffix(host, ".deepseek.com")
+}
+
+// buildChatRequest 按步骤配置构造请求体。thinking / reasoning_effort 只在 DeepSeek 官方端点发送，
+// 其它兼容端点省略，避免被当作未知参数拒绝。max_tokens 为通用参数，恒定设置以避免 JSON 输出被截断。
+func buildChatRequest(cfg domain.ModelStepConfig, messages []chatMessage, temperature float64) chatCompletionRequest {
+	req := chatCompletionRequest{
+		Model:          cfg.Model,
+		Messages:       messages,
+		Temperature:    temperature,
+		ResponseFormat: map[string]string{"type": "json_object"},
+		MaxTokens:      defaultMaxTokens,
+	}
+	if !isDeepSeekEndpoint(cfg.BaseURL) {
+		return req
+	}
+	if cfg.ThinkingEnabled {
+		req.ReasoningEffort = strings.TrimSpace(cfg.ReasoningEffort)
+	} else {
+		req.Thinking = &chatThinking{Type: "disabled"}
+	}
+	return req
 }
 
 type chatCompletionResponse struct {
@@ -556,12 +598,7 @@ func (g *Gateway) invokePaidChat(
 	}
 
 	endpoint := buildCompletionsEndpoint(cfg.BaseURL)
-	reqPayload := chatCompletionRequest{
-		Model:          cfg.Model,
-		Messages:       messages,
-		Temperature:    temperature,
-		ResponseFormat: map[string]string{"type": "json_object"},
-	}
+	reqPayload := buildChatRequest(cfg, messages, temperature)
 	var reqBuf bytes.Buffer
 	enc := json.NewEncoder(&reqBuf)
 	enc.SetEscapeHTML(false)

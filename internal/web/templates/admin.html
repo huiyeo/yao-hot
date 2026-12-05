@@ -139,6 +139,23 @@
               <span>免费模型（勾选后允许单价为 0；未勾选的启用付费步骤必须填写大于 0 的价格）</span>
             </label>
           </div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px;align-items:end;">
+            <div class="field" style="margin:0;">
+              <label style="display:inline-flex;align-items:center;gap:6px;">
+                <input type="checkbox" name="thinking_enabled" {{if .ThinkingEnabled}}checked{{end}} />
+                <span>开启思考模式（仅 DeepSeek 官方端点生效；关闭时显式发送 thinking disabled）</span>
+              </label>
+            </div>
+            <div class="field" style="margin:0;">
+              <label class="muted">思考强度（reasoning_effort）</label>
+              <select class="input mono" name="reasoning_effort">
+                <option value="" {{if eq .ReasoningEffort ""}}selected{{end}}>默认（服务端 high）</option>
+                <option value="low" {{if eq .ReasoningEffort "low"}}selected{{end}}>low</option>
+                <option value="high" {{if eq .ReasoningEffort "high"}}selected{{end}}>high</option>
+                <option value="max" {{if eq .ReasoningEffort "max"}}selected{{end}}>max</option>
+              </select>
+            </div>
+          </div>
           <div class="field">
             <label style="display:inline-flex;align-items:center;gap:6px;">
               <input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}} />
@@ -658,6 +675,8 @@
       offpeak_cache_miss_input_per_1m: Number(fd.get('offpeak_cache_miss_input_per_1m') || 0),
       offpeak_output_per_1m: Number(fd.get('offpeak_output_per_1m') || 0),
       free_model: fd.get('free_model') === 'on',
+      thinking_enabled: fd.get('thinking_enabled') === 'on',
+      reasoning_effort: String(fd.get('reasoning_effort') || ''),
       enabled: !!(enabledEl && enabledEl.checked)
     };
     var res = await fetch('/admin/api/models/' + encodeURIComponent(step), {
