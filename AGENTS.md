@@ -4,7 +4,7 @@
 
 本机工具路径、临时目录限制、`-race` 与推送方式见 `docs/agents/dev-env.md`。
 
-- Go 命令用 `script/go.ps1 <子命令>`，提交前用 `script/check.ps1`（gofmt + go vet + go test，与 CI 同一组命令）。
+- Go 命令：Windows 用 `script/go.ps1 <子命令>`、提交前 `script/check.ps1`；Linux/WSL 主机没有 `pwsh`，直接用 `go`、`gofmt`，提交前用 `script/check.sh`（两者都是 gofmt + go vet + go test，与 CI 同一组命令）。
 - 推送用 `script/push.ps1 <ref>`。
 
 ## Agent skills
