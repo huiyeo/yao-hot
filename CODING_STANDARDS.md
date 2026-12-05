@@ -27,6 +27,11 @@
 - 逻辑放回既有分层：`internal/domain` 纯领域、`internal/store` 持久化与迁移、`internal/ingest` 采集解析、`internal/web` 传输与模板、`internal/llm` 网关。
 - 新表结构走 `internal/store/migrations.go` 顺序迁移，可重复执行、只改受影响行。
 
+## 跨层行为
+
+- 改动开关或闸门（例如预算熔断）时，检索全部调用点，包含编排层与后台任务；每一层都按同一语义放行或拦截，并补覆盖跨层路径的测试。
+- 实现与 ADR 的决策一致；决策变化时，ADR、`GLOSSARY.md` 与用户可见文案一起更新。
+
 ## 审查输出
 
 - 每条问题给出文件与行号、违反的规则、期望行为；判读型分歧以 `GLOSSARY.md` 与 ADR 为准。
