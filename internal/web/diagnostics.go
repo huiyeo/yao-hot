@@ -5,8 +5,28 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/huiyeo/yao-hot/internal/clock"
 	"github.com/huiyeo/yao-hot/internal/domain"
 )
+
+// backupDiagnosticView summarizes R2 backup configuration and the latest run for the 诊断页.
+type backupDiagnosticView struct {
+	Configured      bool
+	MissingFields   []string
+	RetentionDays   int
+	LastRun         *domain.JobRunLog
+	NextScheduledAt *time.Time
+}
+
+// nextR2BackupAt returns the next Asia/Shanghai 03:00 scheduled backup instant.
+func nextR2BackupAt(now time.Time) time.Time {
+	nowSH := now.In(clock.ShanghaiLocation)
+	next := time.Date(nowSH.Year(), nowSH.Month(), nowSH.Day(), 3, 0, 0, 0, clock.ShanghaiLocation)
+	if !nowSH.Before(next) {
+		next = next.Add(24 * time.Hour)
+	}
+	return next
+}
 
 func (s *Server) handleRunPipelineAPI(w http.ResponseWriter, r *http.Request) {
 	if s.pipeline == nil {
@@ -94,6 +114,19 @@ func (s *Server) handleDiagnosticsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	zeroPriceSteps := domain.ZeroPricedPaidStepLabels(modelCfgs)
 	incompleteSteps := domain.IncompleteEnabledStepLabels(modelCfgs)
+	backupView := backupDiagnosticView{}
+	if s.maintenance != nil {
+		backupView.Configured = s.maintenance.R2Configured()
+		backupView.MissingFields = s.maintenance.R2MissingFields()
+		backupView.RetentionDays = s.maintenance.R2RetentionDays()
+	}
+	if runs, err := s.store.ListJobRuns(r.Context(), domain.JobTypeR2Backup, 1); err == nil && len(runs) > 0 {
+		backupView.LastRun = &runs[0]
+	}
+	if backupView.Configured {
+		next := nextR2BackupAt(s.clk.Now())
+		backupView.NextScheduledAt = &next
+	}
 	s.tmpl.render(w, http.StatusOK, "diagnostics.html", map[string]any{
 		"PageTitle":              "内容诊断",
 		"ActiveNav":              "diagnostics",
@@ -104,5 +137,6 @@ func (s *Server) handleDiagnosticsPage(w http.ResponseWriter, r *http.Request) {
 		"Events":                 events,
 		"ZeroPricePaidSteps":     zeroPriceSteps,
 		"IncompleteEnabledSteps": incompleteSteps,
+		"Backup":                 backupView,
 	})
 }

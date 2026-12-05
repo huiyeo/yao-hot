@@ -668,6 +668,17 @@ func TestLifecycle_R2DailyBackupUploadVerifyAnd30DayRetention(t *testing.T) {
 	if verifyRes.IntegrityCheck != "ok" || verifyRes.InterestCount < 1 || verifyRes.MaterialCount < 1 {
 		t.Fatalf("unexpected restore verification result: %+v", verifyRes)
 	}
+
+	// 诊断页展示已启用、保留天数、最近一次备份时间与大小、下一次计划时间。
+	diagResp, diagHTML := h.GetHTML(owner, "/admin/diagnostics")
+	if diagResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 GET /admin/diagnostics, got %d", diagResp.StatusCode)
+	}
+	for _, mustContain := range []string{"R2 每日备份已启用", "保留 30 天", "最近一次", "下一次计划", "字节"} {
+		if !strings.Contains(diagHTML, mustContain) {
+			t.Fatalf("expected diagnostics page to contain %q", mustContain)
+		}
+	}
 }
 
 func TestLifecycle_AdminJobsPageRunLogsAndScheduledCadence(t *testing.T) {

@@ -77,7 +77,27 @@ try_deploy() {
   return 0
 }
 
+# R2 每日备份是数据安全兜底，凭据为空时明确提示，避免运维误以为已有备份。
+check_r2_backup_config() {
+  local env_file="${ENV_FILE:-/etc/yao-hot/yao-hot.env}"
+  [[ -f "${env_file}" ]] || return 0
+  local missing=()
+  local key value
+  for key in YAO_HOT_R2_ENDPOINT YAO_HOT_R2_BUCKET YAO_HOT_R2_ACCESS_KEY_ID YAO_HOT_R2_SECRET_ACCESS_KEY; do
+    value="$(grep -E "^${key}=" "${env_file}" | tail -n 1 | cut -d= -f2- || true)"
+    if [[ -z "${value//[[:space:]]/}" ]]; then
+      missing+=("${key}")
+    fi
+  done
+  if (( ${#missing[@]} > 0 )); then
+    echo "WARN: R2 每日备份未启用：${env_file} 中以下配置为空：${missing[*]}" >&2
+    echo "      补齐方法：编辑 ${env_file}，填入 Cloudflare R2 的 Endpoint、Bucket、Access Key ID 与 Secret Access Key（见 deploy/yao-hot.env.example 的 R2 段），保存后重新执行本脚本或重启服务。" >&2
+    echo "      未配置期间服务照常运行，但每日 03:00 的 SQLite 在线备份不会执行；管理后台「内容诊断」页会显示「备份未启用」。" >&2
+  fi
+}
+
 PREVIOUS="$(cat "${STATE_FILE}" 2>/dev/null || true)"
+check_r2_backup_config
 
 # 脚本被中断时提示可能停在半升级状态，避免操作者以为已经完成。
 trap 'echo "WARN: 脚本被中断；/opt/yao-hot/.env 指向的镜像可能与正在运行的容器不一致，请重新执行 update.sh 核对。" >&2' INT TERM

@@ -53,6 +53,24 @@ func (c R2Config) Configured() bool {
 		strings.TrimSpace(c.SecretAccessKey) != ""
 }
 
+// MissingFields lists the environment variables still required for R2 backups.
+func (c R2Config) MissingFields() []string {
+	var missing []string
+	if strings.TrimSpace(c.Endpoint) == "" {
+		missing = append(missing, "YAO_HOT_R2_ENDPOINT")
+	}
+	if strings.TrimSpace(c.Bucket) == "" {
+		missing = append(missing, "YAO_HOT_R2_BUCKET")
+	}
+	if strings.TrimSpace(c.AccessKeyID) == "" {
+		missing = append(missing, "YAO_HOT_R2_ACCESS_KEY_ID")
+	}
+	if strings.TrimSpace(c.SecretAccessKey) == "" {
+		missing = append(missing, "YAO_HOT_R2_SECRET_ACCESS_KEY")
+	}
+	return missing
+}
+
 func (c R2Config) normalized() R2Config {
 	out := c
 	out.Endpoint = strings.TrimRight(strings.TrimSpace(out.Endpoint), "/")
@@ -126,6 +144,14 @@ func NewR2Backuper(source SnapshotSource, cfg R2Config, httpClient *http.Client,
 // Configured reports whether R2 credentials and bucket are configured.
 func (b *R2Backuper) Configured() bool {
 	return b != nil && b.cfg.Configured()
+}
+
+// RetentionDays reports the configured retention window in days.
+func (b *R2Backuper) RetentionDays() int {
+	if b == nil {
+		return 0
+	}
+	return b.cfg.normalized().RetentionDays
 }
 
 // Run executes an online SQLite backup, verifies the gzipped snapshot, uploads it to R2,

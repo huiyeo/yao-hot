@@ -34,6 +34,8 @@ type MaterialTranslator interface {
 // MaintenanceRunner executes lifecycle and disaster-recovery jobs (72h expiry, 30d body cleanup, R2 backup).
 type MaintenanceRunner interface {
 	R2Configured() bool
+	R2MissingFields() []string
+	R2RetentionDays() int
 	RunExpiry(ctx context.Context, mode domain.JobTriggerMode) (domain.ExpiryRunResult, error)
 	RunBodyCleanup(ctx context.Context, mode domain.JobTriggerMode) (domain.BodyCleanupRunResult, error)
 	RunR2Backup(ctx context.Context, mode domain.JobTriggerMode) (domain.BackupRunResult, error)

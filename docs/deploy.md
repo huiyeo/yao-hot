@@ -180,9 +180,26 @@ sudo VERSION=v1.0.0 /opt/yao-hot/update.sh
 
 每日凌晨 03:00（Asia/Shanghai）`yao-hot` 通过 SQLite `VACUUM INTO` 生成一致性在线快照，gzip 压缩后上传至 R2（默认路径 `<prefix>/yao-hot-YYYYMMDD-HHMMSS.db.gz`，保留 30 天）。快照的临时文件写在 `TMPDIR`（指向数据卷）里，不占用容器内存。
 
-建议上线前与每季度执行一次恢复演练（可在临时目录验证，不影响线上库）：
+### 6.1 配置项与启用验证
 
-### 6.1 下载最近快照并校验完整性
+`/etc/yao-hot/yao-hot.env` 中的四项凭据必须全部非空，缺任意一项每日备份都不会启用：
+
+- `YAO_HOT_R2_ENDPOINT`：`https://<account_id>.r2.cloudflarestorage.com`
+- `YAO_HOT_R2_BUCKET`：存储桶名称
+- `YAO_HOT_R2_ACCESS_KEY_ID`：R2 Access Key ID
+- `YAO_HOT_R2_SECRET_ACCESS_KEY`：R2 Secret Access Key
+
+可选：`YAO_HOT_R2_KEY_PREFIX`（默认 `yao-hot`）、`YAO_HOT_BACKUP_RETENTION_DAYS`（默认 30），示例见 `deploy/yao-hot.env.example` 的 R2 段。
+
+验证方式：
+
+1. 凭据齐全时启动服务，日志不再出现 `警告：R2 每日备份未启用` 一行。
+2. 打开「站主后台 → 内容诊断」页：顶部备份卡片显示「R2 每日备份已启用」，并列出保留天数、最近一次备份时间与大小、下一次计划时间。
+3. 在「运行记录与维护任务」页手动点击「R2 备份」，返回成功且记录出现在诊断页「最近一次」。
+4. 凭据为空时启动服务，日志出现明确的未启用警告，诊断页显示「备份未启用」并列出缺少的配置项；每日 03:00 会写入一条 `skipped` 状态的运行记录（含跳过原因与时间），不会产生空的成功记录。
+5. 也可在部署主机查询运行记录：`sudo sqlite3 -readonly /var/lib/yao-hot/yao-hot.db "SELECT job_type,status,detail,started_at FROM job_run_logs WHERE job_type='r2_backup' ORDER BY id DESC LIMIT 5;"`。执行 `deploy/update.sh` 时若凭据为空会打印补齐提示。
+
+### 6.2 下载最近快照并校验完整性
 
 ```bash
 mkdir -p /tmp/yao-hot-restore
@@ -198,7 +215,7 @@ sqlite3 /tmp/yao-hot-restore/yao-hot.db "PRAGMA integrity_check;"
 # 期望输出: ok
 ```
 
-### 6.2 正式回滚恢复到生产路径
+### 6.3 正式回滚恢复到生产路径
 
 ```bash
 # 1. 停止容器，避免写入冲突

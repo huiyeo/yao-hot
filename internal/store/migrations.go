@@ -587,6 +587,14 @@ UPDATE sources SET url = 'https://theinitium.com/rss/'
 WHERE name = '端传媒公开内容' AND url = 'https://theinitium.com/newsfeed/';
 `,
 	},
+	{
+		version: 18,
+		name:    "job_run_artifact_size",
+		sql: `
+-- 备份任务记录产物大小（字节），供运行记录与诊断页展示；其他任务保持 0。
+ALTER TABLE job_run_logs ADD COLUMN artifact_size_bytes INTEGER NOT NULL DEFAULT 0;
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

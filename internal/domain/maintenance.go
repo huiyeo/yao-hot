@@ -104,8 +104,10 @@ type JobRunLog struct {
 	FinishedAt     time.Time      `json:"finished_at"`
 	DurationMS     int64          `json:"duration_ms"`
 	ProcessedCount int            `json:"processed_count"`
-	Detail         string         `json:"detail,omitempty"`
-	ErrorSummary   string         `json:"error_summary,omitempty"`
+	// ArtifactSizeBytes 记录备份等产物大小；其他任务为 0。
+	ArtifactSizeBytes int64  `json:"artifact_size_bytes,omitempty"`
+	Detail            string `json:"detail,omitempty"`
+	ErrorSummary      string `json:"error_summary,omitempty"`
 }
 
 // ExpiryRunResult summarizes a 72-hour material expiration pass.

@@ -252,10 +252,10 @@ func (s *Store) RecordJobRun(ctx context.Context, run domain.JobRunLog) (domain.
 
 	res, err := s.db.ExecContext(ctx, `
 INSERT INTO job_run_logs (
-	job_type, trigger_mode, status, started_at, finished_at, duration_ms, processed_count, detail, error_summary
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	job_type, trigger_mode, status, started_at, finished_at, duration_ms, processed_count, artifact_size_bytes, detail, error_summary
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		string(run.JobType), string(run.TriggerMode), string(run.Status),
-		startedTS, finishedTS, run.DurationMS, run.ProcessedCount,
+		startedTS, finishedTS, run.DurationMS, run.ProcessedCount, run.ArtifactSizeBytes,
 		strings.TrimSpace(run.Detail), strings.TrimSpace(run.ErrorSummary),
 	)
 	if err != nil {
@@ -287,14 +287,14 @@ func (s *Store) ListJobRuns(ctx context.Context, jobType domain.JobType, limit i
 			return nil, fmt.Errorf("%w: invalid job_type %q", ErrInvalidOperation, jobType)
 		}
 		rows, err = s.db.QueryContext(ctx, `
-SELECT id, job_type, trigger_mode, status, started_at, finished_at, duration_ms, processed_count, detail, error_summary
+SELECT id, job_type, trigger_mode, status, started_at, finished_at, duration_ms, processed_count, artifact_size_bytes, detail, error_summary
 FROM job_run_logs
 WHERE job_type = ?
 ORDER BY id DESC
 LIMIT ?`, string(jobType), limit)
 	} else {
 		rows, err = s.db.QueryContext(ctx, `
-SELECT id, job_type, trigger_mode, status, started_at, finished_at, duration_ms, processed_count, detail, error_summary
+SELECT id, job_type, trigger_mode, status, started_at, finished_at, duration_ms, processed_count, artifact_size_bytes, detail, error_summary
 FROM job_run_logs
 ORDER BY id DESC
 LIMIT ?`, limit)
@@ -314,7 +314,7 @@ LIMIT ?`, limit)
 		)
 		if err := rows.Scan(
 			&rec.ID, &jt, &tm, &st,
-			&startStr, &endStr, &rec.DurationMS, &rec.ProcessedCount, &rec.Detail, &rec.ErrorSummary,
+			&startStr, &endStr, &rec.DurationMS, &rec.ProcessedCount, &rec.ArtifactSizeBytes, &rec.Detail, &rec.ErrorSummary,
 		); err != nil {
 			return nil, err
 		}

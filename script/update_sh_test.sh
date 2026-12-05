@@ -48,6 +48,7 @@ run() { # name expect_exit expect_grep [ENV=VAL ...]
   [[ -n "${PREV_SEED:-}" ]] && printf '%s\n' "${PREV_SEED}" > "${STATE_FILE}"
   local out rc
   out="$(env "$@" bash "${REPO_DIR}/deploy/update.sh" 2>&1)"; rc=$?
+  printf '%s' "${out}" > "${WORK}/${name}.out"
   if [[ "${rc}" != "${want_exit}" ]]; then
     echo "FAIL ${name}: exit=${rc} want=${want_exit}"; echo "${out}"; fail=1; return
   fi
@@ -90,6 +91,11 @@ check "VERSION 拼成完整引用" "${WORK}/proj-tagform/.env" "YAO_HOT_IMAGE=gh
 PREV_SEED="ghcr.io/huiyeo/yao-hot@sha256:oldold" run upfail 1 "已回退到" HEALTH_TRIES=1 FAKE_UP_FAIL=1
 check "upfail .env=回退镜像" "${WORK}/proj-upfail/.env" "YAO_HOT_IMAGE=ghcr.io/huiyeo/yao-hot@sha256:oldold"
 
+# 7. R2 凭据为空时打印未启用提示与补齐方法
+R2_EMPTY_ENV="${WORK}/r2-empty.env"
+printf 'YAO_HOT_R2_BUCKET=\nYAO_HOT_R2_ACCESS_KEY_ID=\nYAO_HOT_R2_SECRET_ACCESS_KEY=\n' > "${R2_EMPTY_ENV}"
+PREV_SEED="" run r2warn 0 "R2 每日备份未启用" HEALTH_TRIES=1 FAKE_HEALTHY=1 ENV_FILE="${R2_EMPTY_ENV}"
+check "r2warn 提示补齐方法" "${WORK}/r2warn.out" "补齐方法"
+
 rm -rf "${WORK}"
 exit "${fail}"
-

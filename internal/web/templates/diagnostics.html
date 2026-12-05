@@ -30,6 +30,19 @@
   </div>
   {{end}}
 
+  <div class="card" style="border:1px solid {{if .Backup.Configured}}#16a34a;background:#f0fdf4;{{else}}#dc2626;background:#fef2f2;{{end}}">
+    <strong style="font-size:14px;{{if .Backup.Configured}}color:#15803d;{{else}}color:#b91c1c;{{end}}">{{if .Backup.Configured}}R2 每日备份已启用{{else}}备份未启用{{end}}</strong>
+    {{if .Backup.Configured}}
+      <p class="muted" style="margin:6px 0 0;">
+        保留 {{.Backup.RetentionDays}} 天；
+        {{if .Backup.LastRun}}最近一次：{{.Backup.LastRun.FinishedAt.Format "2006-01-02 15:04"}}（{{.Backup.LastRun.Status.Label}}{{if gt .Backup.LastRun.ArtifactSizeBytes 0}}，{{.Backup.LastRun.ArtifactSizeBytes}} 字节{{end}}）{{else}}最近一次：暂无记录{{end}}；
+        {{if .Backup.NextScheduledAt}}下一次计划：{{.Backup.NextScheduledAt.Format "2006-01-02 15:04"}}{{end}}
+      </p>
+    {{else}}
+      <p class="muted" style="margin:6px 0 0;">{{if .Backup.MissingFields}}缺少 {{range $i, $f := .Backup.MissingFields}}{{if $i}}、{{end}}{{$f}}{{end}}。{{end}}每日 03:00 的备份任务不会执行，请补齐 /etc/yao-hot/yao-hot.env 后重启服务。</p>
+    {{end}}
+  </div>
+
   {{if ge (len .Events) 2}}
   <div class="card">
     <details class="edit-box" style="margin-top:0;" ontoggle="hydrateCorrectionSelects(this)">

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -85,6 +86,9 @@ func New(cfg Config) (*App, error) {
 
 	r2Backuper := backup.NewR2Backuper(st, cfg.R2, cfg.HTTPClient, cfg.Clock)
 	maint := backup.NewMaintenanceService(st, r2Backuper, cfg.Clock)
+	if warning := maint.DisabledWarning(); warning != "" {
+		log.Printf("警告：%s", warning)
+	}
 
 	collector := ingest.NewCollector(cfg.HTTPClient, st, cfg.Clock, ingest.CollectorOptions{
 		MaxBodyBytes:        cfg.MaxResponseBody,
