@@ -91,16 +91,72 @@ sudo /opt/yao-hot/update.sh
    - **国际新闻**（`world`，热度驱动，48h ≥ 3 独立信源，门槛 55 / 60 / 68，默认私密）
    - **中国新闻**（`china`，热度驱动，48h ≥ 3 独立信源，门槛 55 / 60 / 68，覆盖官方口径 + 海外视角，默认私密）
 2. 访问 `https://hot.524070.xyz/admin/login`，用站主密码登录。
-3. 在后台「模型与预算」中配置：
-   - **DeepSeek**（`https://api.deepseek.com/v1`，模型 `deepseek-chat`）：用于预筛、评分、写作、事件归组、成员复核、按需翻译。
-   - **硅基流动 SiliconFlow**（`https://api.siliconflow.cn/v1`，免费模型 `BAAI/bge-m3`，单价填 `0`）：用于向量嵌入。
-   - 核对月度预算上限（默认 `$20`）。
+3. 在后台「模型与预算」中配置各步骤模型，并核对月度预算上限（默认 `$20`）。各服务商的 Base URL、模型名、思考模式与价目见第 4 节「模型网关配置」。
 4. 在后台「信源管理」中逐一点击「试抓」验证各初始种子信源的连通性与解析结果，按需启停或增删。
 5. 确认内容质量满意后，再在「关注领域」中将希望对外公开的领域可见性从「私密」切换为「公开」。
 
 > 注意：后续重启服务绝不会覆盖站主对关注领域或信源的任何修改，也不会重新导入已删除的默认领域。
 
-## 4. 日常升级与回滚
+## 4. 模型网关配置
+
+后台「模型与预算」按处理步骤分别配置 OpenAI 兼容接口：预筛（prescreen）、评分（score）、中文写作（write）、向量嵌入（embedding）、事件归组（event_group）、事件复核（event_review）、全文翻译（translate）。每个步骤可以指向不同服务商。
+
+程序把请求发到 `Base URL` 加 `/chat/completions`（对话）或加 `/embeddings`（向量）。Base URL 填服务商给出的 API 前缀（有的含 `/v1`，有的就是域名根地址），末尾不要带这两个具体路径。
+
+### 4.1 DeepSeek（预筛、评分、写作、事件归组、事件复核）
+
+- Base URL：`https://api.deepseek.com`（根地址，不追加 `/v1`）
+- 模型：`deepseek-flash`（对应 DeepSeek-V4.1-Flash，默认使用）；`deepseek-v4-pro`（对应 DeepSeek-V4-Pro，能力更强、价格更高）
+- 预筛、评分、写作、事件归组、事件复核五个步骤分别填入上面的 Base URL、模型名与 API Key。
+
+#### 思考模式
+
+DeepSeek 模型默认开启思考模式，并在输出最终回答前先输出一段思维链内容，用于提升答案的准确性；思考强度默认 `high`。
+
+- 开启用请求体的 `{"thinking": {"type": "enabled"}}`，关闭用 `{"thinking": {"type": "disabled"}}`；强度用 `reasoning_effort`（可选 `low`、`high`、`max`）。
+- 在 OpenAI SDK 的 Chat Completion 中，`thinking` 需要放进 `extra_body`：
+
+```python
+client.chat.completions.create(
+    model="deepseek-flash",
+    messages=messages,
+    reasoning_effort="high",
+    extra_body={"thinking": {"type": "enabled"}},  # 关闭改为 {"thinking": {"type": "disabled"}}
+)
+```
+
+- 思考模式下 `temperature`、`presence_penalty`、`frequency_penalty` 不生效：传入不会报错，但会被忽略。
+
+#### 价目（人民币，每百万 tokens）
+
+| 模型 | 计费项 | 空闲时段 | 高峰时段 |
+|---|---|---|---|
+| deepseek-flash | 输入（缓存命中） | 0.02 元 | 0.04 元 |
+| deepseek-flash | 输入（缓存未命中） | 1 元 | 2 元 |
+| deepseek-flash | 输出 | 4 元 | 8 元 |
+| deepseek-v4-pro | 输入（缓存命中） | 0.15 元 | 0.30 元 |
+| deepseek-v4-pro | 输入（缓存未命中） | 4.5 元 | 9 元 |
+| deepseek-v4-pro | 输出 | 13.5 元 | 27 元 |
+
+计费时段：空闲时段价格是高峰时段价格的一半。北京时间周一至周五（不含中国法定节假日）9:00 - 12:00、14:00 - 18:00 为高峰时段；其余时段，包括周末与中国法定节假日全天，均为空闲时段。
+
+> 后台「模型与预算」的输入、输出单价以美元（$/1M）计，月度预算也以美元计（默认 `$20`）。上表是 DeepSeek 官方人民币价目，录入后台时按当时汇率换算成美元。
+
+### 4.2 硅基流动 SiliconFlow（向量嵌入、全文翻译）
+
+- Base URL：`https://api.siliconflow.cn/v1`
+- 向量嵌入（embedding）：模型 `BAAI/bge-m3`，免费，1024 维度，单条最大 8192 tokens，支持多语言与长文档。
+- 全文翻译（translate）：模型 `tencent/Hunyuan-MT-7B`（免费），与嵌入共用同一个 Base URL。
+- 两个步骤分别填入该 Base URL、对应模型名与 API Key；单价填 `0`。
+
+官方依据：
+
+- DeepSeek 模型与价格：<https://api-docs.deepseek.com/zh-cn/quick_start/pricing>
+- DeepSeek 思考模式：<https://api-docs.deepseek.com/zh-cn/guides/thinking_mode>
+- SiliconFlow BAAI/bge-m3：<https://www.siliconflow.cn/models/BAAI%2Fbge-m3>
+- SiliconFlow tencent/Hunyuan-MT-7B：<https://www.siliconflow.cn/models/tencent%2FHunyuan-MT-7B>
+
+## 5. 日常升级与回滚
 
 1. 推送版本 tag（例如 `git tag v1.0.1 && git push origin v1.0.1`）。
 2. 等待 GitHub Actions 的 `CI & Off-Host Release` 工作流通过全量测试，并把 `ghcr.io/huiyeo/yao-hot:v1.0.1` 与 `:latest` 推送到 GHCR。
@@ -118,13 +174,13 @@ sudo VERSION=v1.0.0 /opt/yao-hot/update.sh
 
 当前正在运行的镜像记录在两处：`/opt/yao-hot/.env` 里的 `YAO_HOT_IMAGE`，以及 `/var/lib/yao-hot/deployed-image`。后者记录的是 `repo@sha256:...` 形式的镜像 digest，而不是 tag，因为 `:latest` 之类的 tag 会被重新构建覆盖，记 tag 无法把钱退到与当前不同的构建。脚本在拉取、启动或健康探测任一步失败时都会按记录回退，回退前先拉取该镜像，回退完成后同样探测健康并打印结果。
 
-## 5. Cloudflare R2 备份恢复演练（ADR-0006）
+## 6. Cloudflare R2 备份恢复演练（ADR-0006）
 
 每日凌晨 03:00（Asia/Shanghai）`yao-hot` 通过 SQLite `VACUUM INTO` 生成一致性在线快照，gzip 压缩后上传至 R2（默认路径 `<prefix>/yao-hot-YYYYMMDD-HHMMSS.db.gz`，保留 30 天）。快照的临时文件写在 `TMPDIR`（指向数据卷）里，不占用容器内存。
 
 建议上线前与每季度执行一次恢复演练（可在临时目录验证，不影响线上库）：
 
-### 5.1 下载最近快照并校验完整性
+### 6.1 下载最近快照并校验完整性
 
 ```bash
 mkdir -p /tmp/yao-hot-restore
@@ -140,7 +196,7 @@ sqlite3 /tmp/yao-hot-restore/yao-hot.db "PRAGMA integrity_check;"
 # 期望输出: ok
 ```
 
-### 5.2 正式回滚恢复到生产路径
+### 6.2 正式回滚恢复到生产路径
 
 ```bash
 # 1. 停止容器，避免写入冲突
@@ -164,7 +220,7 @@ sudo docker compose ps
 rm -rf /tmp/yao-hot-restore
 ```
 
-## 6. 巡检
+## 7. 巡检
 
 ```bash
 # 内存与 CPU（对照 ADR-0003：常驻 <= 400MB，峰值 <= 700MB）
@@ -186,7 +242,7 @@ sudo docker inspect --format '{{.State.Status}} {{.RestartCount}}' yao-hot
 ps -o rss= -C dockerd,containerd | awk '{s+=$1} END {print s/1024 " MB"}'
 ```
 
-## 7. 端口约定与新增服务
+## 8. 端口约定与新增服务
 
 Caddy 只反代到宿主机 `127.0.0.1`。yao-hot 占用 `8080`，后续服务从 `8081` 开始往上分配，每个服务在自己的仓库里带一份 compose 文件、发布到自己那段端口，再在 `/etc/caddy` 里加一段站点配置并 `systemctl reload caddy`。
 

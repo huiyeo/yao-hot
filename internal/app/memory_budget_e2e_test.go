@@ -270,7 +270,7 @@ func TestMemoryBudgetAndLoadAcceptance(t *testing.T) {
 	} {
 		r, b := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+string(step), map[string]any{
 			"base_url":            h.ExternalMock.URL + "/mock",
-			"model":               "deepseek-chat",
+			"model":               "deepseek-flash",
 			"api_key":             "mock-deepseek-key",
 			"input_price_per_1m":  0.27,
 			"output_price_per_1m": 1.10,
