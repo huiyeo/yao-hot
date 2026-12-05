@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"html"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -41,8 +42,9 @@ func (c *Collector) collectRSS(ctx context.Context, src domain.Source, collected
 	}
 	items, err := parseFeed(raw, collectedAt)
 	if err != nil {
-		return domain.CollectResult{}, "", err
+		return domain.CollectResult{}, "", fmt.Errorf("信源 %q 解析失败: %w", src.Name, err)
 	}
+	log.Printf("ingest: 信源 %q 解析出 %d 条", src.Name, len(items))
 	if !src.Config.FetchFullText {
 		res, err := c.persistMaterials(ctx, src, items, collectedAt, remaining)
 		return res, "", err
@@ -105,6 +107,29 @@ type rssItem struct {
 	DCDate      string `xml:"http://purl.org/dc/elements/1.1/ date"`
 }
 
+// rdfDocument 对应 RSS 1.0（RDF）文档：根元素 RDF，channel 与 item 为其子节点，
+// item 之间通过 rdf:about 标识，发布时间常用 dc:date。
+type rdfDocument struct {
+	XMLName xml.Name
+	Channel rdfChannel `xml:"channel"`
+	Items   []rdfItem  `xml:"item"`
+}
+
+type rdfChannel struct {
+	Title       string `xml:"title"`
+	Link        string `xml:"link"`
+	Description string `xml:"description"`
+}
+
+type rdfItem struct {
+	About       string `xml:"about,attr"`
+	Title       string `xml:"title"`
+	Link        string `xml:"link"`
+	Description string `xml:"description"`
+	Content     string `xml:"encoded"`
+	DCDate      string `xml:"date"`
+}
+
 type atomFeed struct {
 	XMLName xml.Name    `xml:"feed"`
 	Entries []atomEntry `xml:"entry"`
@@ -152,6 +177,19 @@ func parseFeed(data []byte, fallbackTime time.Time) ([]domain.PreviewMaterial, e
 		out := make([]domain.PreviewMaterial, 0, len(doc.Entries))
 		for _, e := range doc.Entries {
 			if m, ok := buildPreviewMaterial(e.Title, pickAtomLink(e.Links, e.ID), firstNonEmpty(e.Content, e.Summary), firstNonEmpty(e.Published, e.Updated), fallbackTime); ok {
+				out = append(out, m)
+			}
+		}
+		return out, nil
+
+	case "rdf":
+		var doc rdfDocument
+		if err := xml.Unmarshal(data, &doc); err != nil {
+			return nil, fmt.Errorf("parse rss1 rdf: %w", err)
+		}
+		out := make([]domain.PreviewMaterial, 0, len(doc.Items))
+		for _, it := range doc.Items {
+			if m, ok := buildPreviewMaterial(it.Title, firstNonEmpty(it.Link, it.About), firstNonEmpty(it.Content, it.Description), it.DCDate, fallbackTime); ok {
 				out = append(out, m)
 			}
 		}
