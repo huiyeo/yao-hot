@@ -6,7 +6,7 @@
       <p class="muted" style="margin:4px 0 0;">查看每条资料的预筛结论、盲评两次原始分、事件归属与花费，并对评分、精选状态及事件归属执行人工修正与锁定管理</p>
     </div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-      <span class="badge mono">{{.Budget.Month}} 累计 ${{printf "%.4f" .Budget.SpentUSD}} / ${{printf "%.2f" .Budget.MonthlyLimitUSD}}</span>
+      <span class="badge mono">{{.Budget.Month}} 累计 ¥{{printf "%.4f" .Budget.SpentCNY}} / ¥{{printf "%.2f" .Budget.MonthlyLimitCNY}}</span>
       {{if .Budget.Tripped}}
         <span class="badge badge-danger">预算熔断中</span>
       {{else}}
@@ -67,7 +67,7 @@
               </div>
             </div>
             <div style="text-align:right;">
-              <div class="mono" style="font-weight:600;font-size:14px;">花费 ${{printf "%.6f" $diag.TotalCostUSD}}</div>
+              <div class="mono" style="font-weight:600;font-size:14px;">花费 ¥{{printf "%.6f" $diag.TotalCostCNY}}</div>
               <div class="muted mono">Token：入 {{$diag.TotalInputTok}} / 出 {{$diag.TotalOutputTok}}</div>
             </div>
           </div>
@@ -275,7 +275,7 @@
                         <td style="padding:4px 6px;">第 {{.Attempt}} 次</td>
                         <td style="padding:4px 6px;">{{.Model}}</td>
                         <td style="padding:4px 6px;">{{.InputTokens}} / {{.OutputTokens}}</td>
-                        <td style="padding:4px 6px;">${{printf "%.6f" .CostUSD}}</td>
+                        <td style="padding:4px 6px;">¥{{printf "%.6f" .CostCNY}}</td>
                       </tr>
                     {{end}}
                   </tbody>

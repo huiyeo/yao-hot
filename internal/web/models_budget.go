@@ -9,17 +9,29 @@ import (
 )
 
 type modelConfigPayload struct {
-	BaseURL          string   `json:"base_url"`
-	Model            string   `json:"model"`
-	APIKey           string   `json:"api_key"`
-	ClearAPIKey      bool     `json:"clear_api_key"`
-	InputPricePer1M  *float64 `json:"input_price_per_1m"`
-	OutputPricePer1M *float64 `json:"output_price_per_1m"`
-	Enabled          *bool    `json:"enabled"`
+	BaseURL                    string   `json:"base_url"`
+	Model                      string   `json:"model"`
+	APIKey                     string   `json:"api_key"`
+	ClearAPIKey                bool     `json:"clear_api_key"`
+	TieredPricing              *bool    `json:"tiered_pricing"`
+	PeakCacheHitInputPer1M     *float64 `json:"peak_cache_hit_input_per_1m"`
+	PeakCacheMissInputPer1M    *float64 `json:"peak_cache_miss_input_per_1m"`
+	PeakOutputPer1M            *float64 `json:"peak_output_per_1m"`
+	OffpeakCacheHitInputPer1M  *float64 `json:"offpeak_cache_hit_input_per_1m"`
+	OffpeakCacheMissInputPer1M *float64 `json:"offpeak_cache_miss_input_per_1m"`
+	OffpeakOutputPer1M         *float64 `json:"offpeak_output_per_1m"`
+	Enabled                    *bool    `json:"enabled"`
 }
 
 type budgetUpdatePayload struct {
-	MonthlyLimitUSD float64 `json:"monthly_limit_usd"`
+	MonthlyLimitCNY float64 `json:"monthly_limit_cny"`
+}
+
+func floatOrZero(v *float64) float64 {
+	if v == nil {
+		return 0
+	}
+	return *v
 }
 
 func (s *Server) handleListModelsAPI(w http.ResponseWriter, r *http.Request) {
@@ -48,33 +60,44 @@ func (s *Server) handleUpdateModelAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inPrice := 0.0
-	if p.InputPricePer1M != nil {
-		inPrice = *p.InputPricePer1M
+	peak := domain.ModelPriceCNY{
+		CacheHitInputPer1M:  floatOrZero(p.PeakCacheHitInputPer1M),
+		CacheMissInputPer1M: floatOrZero(p.PeakCacheMissInputPer1M),
+		OutputPer1M:         floatOrZero(p.PeakOutputPer1M),
 	}
-	outPrice := 0.0
-	if p.OutputPricePer1M != nil {
-		outPrice = *p.OutputPricePer1M
+	offpeak := domain.ModelPriceCNY{
+		CacheHitInputPer1M:  floatOrZero(p.OffpeakCacheHitInputPer1M),
+		CacheMissInputPer1M: floatOrZero(p.OffpeakCacheMissInputPer1M),
+		OutputPer1M:         floatOrZero(p.OffpeakOutputPer1M),
 	}
-	if math.IsNaN(inPrice) || math.IsInf(inPrice, 0) || inPrice < 0 ||
-		math.IsNaN(outPrice) || math.IsInf(outPrice, 0) || outPrice < 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "prices must be non-negative numbers"})
-		return
+	for _, price := range []float64{
+		peak.CacheHitInputPer1M, peak.CacheMissInputPer1M, peak.OutputPer1M,
+		offpeak.CacheHitInputPer1M, offpeak.CacheMissInputPer1M, offpeak.OutputPer1M,
+	} {
+		if math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "prices must be non-negative numbers"})
+			return
+		}
 	}
 
 	enabled := true
 	if p.Enabled != nil {
 		enabled = *p.Enabled
 	}
+	tiered := false
+	if p.TieredPricing != nil {
+		tiered = *p.TieredPricing
+	}
 
 	saved, err := s.store.UpsertModelConfig(r.Context(), domain.ModelStepConfig{
-		Step:             step,
-		BaseURL:          strings.TrimSpace(p.BaseURL),
-		Model:            strings.TrimSpace(p.Model),
-		APIKey:           strings.TrimSpace(p.APIKey),
-		InputPricePer1M:  inPrice,
-		OutputPricePer1M: outPrice,
-		Enabled:          enabled,
+		Step:          step,
+		BaseURL:       strings.TrimSpace(p.BaseURL),
+		Model:         strings.TrimSpace(p.Model),
+		APIKey:        strings.TrimSpace(p.APIKey),
+		TieredPricing: tiered,
+		PeakPrice:     peak,
+		OffpeakPrice:  offpeak,
+		Enabled:       enabled,
 	}, !p.ClearAPIKey, s.clk.Now())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -101,11 +124,11 @@ func (s *Server) handleUpdateBudgetAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	if math.IsNaN(p.MonthlyLimitUSD) || math.IsInf(p.MonthlyLimitUSD, 0) || p.MonthlyLimitUSD <= 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "monthly_limit_usd must be positive"})
+	if math.IsNaN(p.MonthlyLimitCNY) || math.IsInf(p.MonthlyLimitCNY, 0) || p.MonthlyLimitCNY <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "monthly_limit_cny must be positive"})
 		return
 	}
-	status, err := s.store.UpdateMonthlyBudgetLimit(r.Context(), p.MonthlyLimitUSD, s.clk.Now())
+	status, err := s.store.UpdateMonthlyBudgetLimit(r.Context(), p.MonthlyLimitCNY, s.clk.Now())
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return

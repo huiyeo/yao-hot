@@ -3,10 +3,13 @@ package domain
 import (
 	"strings"
 	"time"
+
+	"github.com/huiyeo/yao-hot/internal/clock"
+	"github.com/huiyeo/yao-hot/internal/holiday"
 )
 
-// DefaultMonthlyBudgetUSD is the default monthly hard spending cap (Asia/Shanghai calendar month).
-const DefaultMonthlyBudgetUSD = 20.0
+// DefaultMonthlyBudgetCNY is the default monthly hard spending cap in CNY (Asia/Shanghai calendar month).
+const DefaultMonthlyBudgetCNY = 20.0
 
 // ModelStep identifies a configurable model processing stage.
 type ModelStep string
@@ -32,7 +35,7 @@ var AllModelSteps = []ModelStep{
 	ModelStepTranslate,
 }
 
-// PaidModelSteps lists steps billed against the monthly USD budget cap.
+// PaidModelSteps lists steps billed against the monthly CNY budget cap.
 var PaidModelSteps = []ModelStep{
 	ModelStepPrescreen,
 	ModelStepScore,
@@ -74,16 +77,25 @@ func (s ModelStep) Label() string {
 	}
 }
 
+// ModelPriceCNY holds the three per-million-token prices in CNY for one billing period.
+// Cache hit and cache miss input tokens are billed at their own rates.
+type ModelPriceCNY struct {
+	CacheHitInputPer1M  float64
+	CacheMissInputPer1M float64
+	OutputPer1M         float64
+}
+
 // ModelStepConfig stores the OpenAI-compatible endpoint, credentials, and token pricing for one step.
 type ModelStepConfig struct {
-	Step             ModelStep
-	BaseURL          string
-	Model            string
-	APIKey           string
-	InputPricePer1M  float64
-	OutputPricePer1M float64
-	Enabled          bool
-	UpdatedAt        time.Time
+	Step          ModelStep
+	BaseURL       string
+	Model         string
+	APIKey        string
+	TieredPricing bool
+	PeakPrice     ModelPriceCNY
+	OffpeakPrice  ModelPriceCNY
+	Enabled       bool
+	UpdatedAt     time.Time
 }
 
 // Ready reports whether this step is enabled and has an endpoint and model name configured.
@@ -91,38 +103,71 @@ func (c ModelStepConfig) Ready() bool {
 	return c.Enabled && strings.TrimSpace(c.BaseURL) != "" && strings.TrimSpace(c.Model) != ""
 }
 
-// CalculateCostUSD computes the USD cost for a single call given prompt and completion token counts.
-func (c ModelStepConfig) CalculateCostUSD(inputTokens, outputTokens int64) float64 {
-	return (float64(inputTokens)*c.InputPricePer1M + float64(outputTokens)*c.OutputPricePer1M) / 1_000_000.0
+// IsPeakHour reports whether at falls in a DeepSeek peak pricing window in Asia/Shanghai:
+// Monday-Friday 09:00-12:00 and 14:00-18:00, excluding Chinese statutory holidays.
+func IsPeakHour(at time.Time) bool {
+	t := at.In(clock.ShanghaiLocation)
+	switch t.Weekday() {
+	case time.Saturday, time.Sunday:
+		return false
+	}
+	if holiday.IsHoliday(t) {
+		return false
+	}
+	minutes := t.Hour()*60 + t.Minute()
+	return (minutes >= 9*60 && minutes < 12*60) || (minutes >= 14*60 && minutes < 18*60)
+}
+
+// CalculateCostCNY computes the CNY cost for a single call. Tiered models pick the peak or
+// offpeak price set from the completion time at; other models always use PeakPrice as their
+// flat price and ignore the time of day.
+func (c ModelStepConfig) CalculateCostCNY(cacheHitInputTokens, cacheMissInputTokens, outputTokens int64, at time.Time) float64 {
+	price := c.PeakPrice
+	if c.TieredPricing && !IsPeakHour(at) {
+		price = c.OffpeakPrice
+	}
+	return (float64(cacheHitInputTokens)*price.CacheHitInputPer1M +
+		float64(cacheMissInputTokens)*price.CacheMissInputPer1M +
+		float64(outputTokens)*price.OutputPer1M) / 1_000_000.0
 }
 
 // ModelStepConfigView is the safe API/UI view of ModelStepConfig without exposing the raw API key.
 type ModelStepConfigView struct {
-	Step             ModelStep `json:"step"`
-	Label            string    `json:"label"`
-	BaseURL          string    `json:"base_url"`
-	Model            string    `json:"model"`
-	APIKeySet        bool      `json:"api_key_set"`
-	APIKeyMasked     string    `json:"api_key_masked,omitempty"`
-	InputPricePer1M  float64   `json:"input_price_per_1m"`
-	OutputPricePer1M float64   `json:"output_price_per_1m"`
-	Enabled          bool      `json:"enabled"`
-	UpdatedAt        time.Time `json:"updated_at,omitempty"`
+	Step                       ModelStep `json:"step"`
+	Label                      string    `json:"label"`
+	BaseURL                    string    `json:"base_url"`
+	Model                      string    `json:"model"`
+	APIKeySet                  bool      `json:"api_key_set"`
+	APIKeyMasked               string    `json:"api_key_masked,omitempty"`
+	TieredPricing              bool      `json:"tiered_pricing"`
+	PeakCacheHitInputPer1M     float64   `json:"peak_cache_hit_input_per_1m"`
+	PeakCacheMissInputPer1M    float64   `json:"peak_cache_miss_input_per_1m"`
+	PeakOutputPer1M            float64   `json:"peak_output_per_1m"`
+	OffpeakCacheHitInputPer1M  float64   `json:"offpeak_cache_hit_input_per_1m"`
+	OffpeakCacheMissInputPer1M float64   `json:"offpeak_cache_miss_input_per_1m"`
+	OffpeakOutputPer1M         float64   `json:"offpeak_output_per_1m"`
+	Enabled                    bool      `json:"enabled"`
+	UpdatedAt                  time.Time `json:"updated_at,omitempty"`
 }
 
 // View builds a secret-safe view of a ModelStepConfig.
 func (c ModelStepConfig) View() ModelStepConfigView {
 	return ModelStepConfigView{
-		Step:             c.Step,
-		Label:            c.Step.Label(),
-		BaseURL:          c.BaseURL,
-		Model:            c.Model,
-		APIKeySet:        c.APIKey != "",
-		APIKeyMasked:     maskSecret(c.APIKey),
-		InputPricePer1M:  c.InputPricePer1M,
-		OutputPricePer1M: c.OutputPricePer1M,
-		Enabled:          c.Enabled,
-		UpdatedAt:        c.UpdatedAt,
+		Step:                       c.Step,
+		Label:                      c.Step.Label(),
+		BaseURL:                    c.BaseURL,
+		Model:                      c.Model,
+		APIKeySet:                  c.APIKey != "",
+		APIKeyMasked:               maskSecret(c.APIKey),
+		TieredPricing:              c.TieredPricing,
+		PeakCacheHitInputPer1M:     c.PeakPrice.CacheHitInputPer1M,
+		PeakCacheMissInputPer1M:    c.PeakPrice.CacheMissInputPer1M,
+		PeakOutputPer1M:            c.PeakPrice.OutputPer1M,
+		OffpeakCacheHitInputPer1M:  c.OffpeakPrice.CacheHitInputPer1M,
+		OffpeakCacheMissInputPer1M: c.OffpeakPrice.CacheMissInputPer1M,
+		OffpeakOutputPer1M:         c.OffpeakPrice.OutputPer1M,
+		Enabled:                    c.Enabled,
+		UpdatedAt:                  c.UpdatedAt,
 	}
 }
 
@@ -137,22 +182,22 @@ func maskSecret(s string) string {
 	return s[:3] + "..." + s[len(s)-4:]
 }
 
-// StepUsageSummary aggregates monthly token usage and USD spend for one model step.
+// StepUsageSummary aggregates monthly token usage and CNY spend for one model step.
 type StepUsageSummary struct {
 	Step         ModelStep `json:"step"`
 	Label        string    `json:"label"`
 	Calls        int       `json:"calls"`
 	InputTokens  int64     `json:"input_tokens"`
 	OutputTokens int64     `json:"output_tokens"`
-	CostUSD      float64   `json:"cost_usd"`
+	CostCNY      float64   `json:"cost_cny"`
 }
 
 // BudgetStatus reports the current Asia/Shanghai calendar month budget and 预算熔断 status.
 type BudgetStatus struct {
 	Month           string             `json:"month"`
-	MonthlyLimitUSD float64            `json:"monthly_limit_usd"`
-	SpentUSD        float64            `json:"spent_usd"`
-	RemainingUSD    float64            `json:"remaining_usd"`
+	MonthlyLimitCNY float64            `json:"monthly_limit_cny"`
+	SpentCNY        float64            `json:"spent_cny"`
+	RemainingCNY    float64            `json:"remaining_cny"`
 	Tripped         bool               `json:"tripped"`
 	TrippedAt       *time.Time         `json:"tripped_at,omitempty"`
 	StepBreakdown   []StepUsageSummary `json:"step_breakdown"`
@@ -169,7 +214,7 @@ type ModelUsageLog struct {
 	Model        string    `json:"model"`
 	InputTokens  int64     `json:"input_tokens"`
 	OutputTokens int64     `json:"output_tokens"`
-	CostUSD      float64   `json:"cost_usd"`
+	CostCNY      float64   `json:"cost_cny"`
 	Month        string    `json:"month"`
 	CreatedAt    time.Time `json:"created_at"`
 }
@@ -292,7 +337,7 @@ type MaterialDiagnostic struct {
 	Selections     []MaterialSelection    `json:"selections"`
 	CorrectionLogs []ManualCorrectionLog  `json:"correction_logs"`
 	UsageLogs      []ModelUsageLog        `json:"usage_logs"`
-	TotalCostUSD   float64                `json:"total_cost_usd"`
+	TotalCostCNY   float64                `json:"total_cost_cny"`
 	TotalInputTok  int64                  `json:"total_input_tokens"`
 	TotalOutputTok int64                  `json:"total_output_tokens"`
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/huiyeo/yao-hot/internal/app"
 	"github.com/huiyeo/yao-hot/internal/backup"
 	"github.com/huiyeo/yao-hot/internal/clock"
+	"github.com/huiyeo/yao-hot/internal/holiday"
 )
 
 func main() {
@@ -22,6 +23,9 @@ func main() {
 	adminPassword := os.Getenv("YAO_HOT_ADMIN_PASSWORD")
 	if adminPassword == "" {
 		log.Fatal("YAO_HOT_ADMIN_PASSWORD must be set")
+	}
+	if err := holiday.CheckYear(clock.RealClock{}.Now().Year()); err != nil {
+		log.Fatalf("check holiday calendar: %v", err)
 	}
 
 	application, err := app.New(app.Config{

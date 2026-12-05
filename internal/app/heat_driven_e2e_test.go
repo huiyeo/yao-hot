@@ -988,12 +988,13 @@ func TestHeatDrivenBudgetCircuitBreakerAndMidFlightResume(t *testing.T) {
 		{"event_group", "mock-event-group-model", 25.0, 50.0},
 	} {
 		r, b := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+extra.step, map[string]any{
-			"base_url":            llmBase,
-			"model":               extra.model,
-			"api_key":             "sk-test",
-			"input_price_per_1m":  extra.inP,
-			"output_price_per_1m": extra.outP,
-			"enabled":             true,
+			"base_url":                     llmBase,
+			"model":                        extra.model,
+			"api_key":                      "sk-test",
+			"peak_cache_hit_input_per_1m":  extra.inP,
+			"peak_cache_miss_input_per_1m": extra.inP,
+			"peak_output_per_1m":           extra.outP,
+			"enabled":                      true,
 		})
 		if r.StatusCode != http.StatusOK {
 			t.Fatalf("configure %s failed: %d %s", extra.step, r.StatusCode, string(b))
@@ -1001,7 +1002,7 @@ func TestHeatDrivenBudgetCircuitBreakerAndMidFlightResume(t *testing.T) {
 	}
 
 	// 1. Set December monthly budget to $0.05 and trip it with one per_item prescreen call.
-	bResp, bBody := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 0.05})
+	bResp, bBody := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 0.05})
 	if bResp.StatusCode != http.StatusOK {
 		t.Fatalf("set budget failed: %d %s", bResp.StatusCode, string(bBody))
 	}
@@ -1089,7 +1090,7 @@ func TestHeatDrivenBudgetCircuitBreakerAndMidFlightResume(t *testing.T) {
 	// so it trips right BEFORE AI cross-domain scoring to verify mid-flight checkpoint resume!
 	h.Clock.Advance(5 * time.Hour)
 	owner = h.LoginAsOwner()
-	bResp2, bBody2 := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 0.25})
+	bResp2, bBody2 := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 0.25})
 	if bResp2.StatusCode != http.StatusOK {
 		t.Fatalf("set Jan budget $0.25 failed: %d %s", bResp2.StatusCode, string(bBody2))
 	}
@@ -1121,7 +1122,7 @@ func TestHeatDrivenBudgetCircuitBreakerAndMidFlightResume(t *testing.T) {
 	}
 
 	// 4. Raise monthly limit to $10.00 -> Phase 3 resumes pending AI cross-domain selection with ZERO duplicate calls!
-	bResp3, bBody3 := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 10.00})
+	bResp3, bBody3 := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 10.00})
 	if bResp3.StatusCode != http.StatusOK {
 		t.Fatalf("raise Jan budget failed: %d %s", bResp3.StatusCode, string(bBody3))
 	}

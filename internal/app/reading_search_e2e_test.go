@@ -233,12 +233,13 @@ func TestOnDemandTranslationCacheDedupAndGuards(t *testing.T) {
 	configureBasicPipelineModels(t, h, owner)
 	// Configure dedicated translate model step.
 	trCfgResp, trCfgBody := h.DoJSON(owner, http.MethodPut, "/admin/api/models/translate", map[string]any{
-		"base_url":            h.ExternalMock.URL + "/v1",
-		"model":               "mock-translate",
-		"api_key":             "sk-translate-secret",
-		"input_price_per_1m":  10.0,
-		"output_price_per_1m": 20.0,
-		"enabled":             true,
+		"base_url":                     h.ExternalMock.URL + "/v1",
+		"model":                        "mock-translate",
+		"api_key":                      "sk-translate-secret",
+		"peak_cache_hit_input_per_1m":  10.0,
+		"peak_cache_miss_input_per_1m": 10.0,
+		"peak_output_per_1m":           20.0,
+		"enabled":                      true,
 	})
 	if trCfgResp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 configuring translate model, got %d: %s", trCfgResp.StatusCode, string(trCfgBody))
@@ -402,7 +403,7 @@ func TestOnDemandTranslationCacheDedupAndGuards(t *testing.T) {
 	}
 	var foundTranslateStep bool
 	for _, sb := range budget.StepBreakdown {
-		if sb.Step == domain.ModelStepTranslate && sb.Calls == 1 && sb.CostUSD > 0 {
+		if sb.Step == domain.ModelStepTranslate && sb.Calls == 1 && sb.CostCNY > 0 {
 			foundTranslateStep = true
 		}
 	}
@@ -425,7 +426,7 @@ func TestOnDemandTranslationCacheDedupAndGuards(t *testing.T) {
 
 	// 6. Budget circuit breaker (预算熔断): lower monthly cap below current spend so budget is tripped.
 	capResp, capBody := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{
-		"monthly_limit_usd": 0.0001,
+		"monthly_limit_cny": 0.0001,
 	})
 	if capResp.StatusCode != http.StatusOK {
 		t.Fatalf("update budget limit failed: %d %s", capResp.StatusCode, string(capBody))
@@ -693,12 +694,13 @@ func configureBasicPipelineModels(t *testing.T, h *testkit.Harness, owner *http.
 	t.Helper()
 	for _, step := range []string{"prescreen", "score", "write", "event_group"} {
 		resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+step, map[string]any{
-			"base_url":            h.ExternalMock.URL + "/v1",
-			"model":               "mock-" + step,
-			"api_key":             "sk-test",
-			"input_price_per_1m":  1.0,
-			"output_price_per_1m": 2.0,
-			"enabled":             true,
+			"base_url":                     h.ExternalMock.URL + "/v1",
+			"model":                        "mock-" + step,
+			"api_key":                      "sk-test",
+			"peak_cache_hit_input_per_1m":  1.0,
+			"peak_cache_miss_input_per_1m": 1.0,
+			"peak_output_per_1m":           2.0,
+			"enabled":                      true,
 		})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("configure model %s failed: %d %s", step, resp.StatusCode, string(body))

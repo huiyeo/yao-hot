@@ -89,7 +89,7 @@ func (s *Store) buildMaterialDiagnostic(ctx context.Context, mat domain.Material
 	var totalCost float64
 	var totalIn, totalOut int64
 	for _, l := range logs {
-		totalCost += l.CostUSD
+		totalCost += l.CostCNY
 		totalIn += l.InputTokens
 		totalOut += l.OutputTokens
 	}
@@ -101,7 +101,7 @@ func (s *Store) buildMaterialDiagnostic(ctx context.Context, mat domain.Material
 		Selections:     selections,
 		CorrectionLogs: correctionLogs,
 		UsageLogs:      logs,
-		TotalCostUSD:   totalCost,
+		TotalCostCNY:   totalCost,
 		TotalInputTok:  totalIn,
 		TotalOutputTok: totalOut,
 	}, nil
@@ -176,7 +176,7 @@ ORDER BY sel.interest_id ASC`, materialID)
 func (s *Store) ListUsageLogsForMaterial(ctx context.Context, materialID int64) ([]domain.ModelUsageLog, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT u.id, u.material_id, u.interest_id, COALESCE(i.name, ''),
-       u.step, u.attempt, u.model, u.input_tokens, u.output_tokens, u.cost_usd, u.month, u.created_at
+       u.step, u.attempt, u.model, u.input_tokens, u.output_tokens, u.cost_cny, u.month, u.created_at
 FROM model_usage_logs u
 LEFT JOIN interests i ON i.id = u.interest_id
 WHERE u.material_id = ?
@@ -197,7 +197,7 @@ ORDER BY u.id ASC`, materialID)
 		)
 		if err := rows.Scan(
 			&rec.ID, &matID, &intID, &rec.InterestName,
-			&stepStr, &rec.Attempt, &rec.Model, &rec.InputTokens, &rec.OutputTokens, &rec.CostUSD, &rec.Month, &createdStr,
+			&stepStr, &rec.Attempt, &rec.Model, &rec.InputTokens, &rec.OutputTokens, &rec.CostCNY, &rec.Month, &createdStr,
 		); err != nil {
 			return nil, err
 		}

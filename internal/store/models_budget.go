@@ -23,7 +23,10 @@ func ShanghaiMonth(t time.Time) string {
 // ListModelConfigs returns all per-step OpenAI-compatible model configurations in pipeline order.
 func (s *Store) ListModelConfigs(ctx context.Context) ([]domain.ModelStepConfig, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT step, base_url, model, api_key, input_price_per_1m, output_price_per_1m, enabled, updated_at
+SELECT step, base_url, model, api_key, tiered_pricing,
+       peak_cache_hit_input_per_1m, peak_cache_miss_input_per_1m, peak_output_per_1m,
+       offpeak_cache_hit_input_per_1m, offpeak_cache_miss_input_per_1m, offpeak_output_per_1m,
+       enabled, updated_at
 FROM model_configs`)
 	if err != nil {
 		return nil, fmt.Errorf("list model configs: %w", err)
@@ -59,7 +62,10 @@ func (s *Store) GetModelConfig(ctx context.Context, step domain.ModelStep) (doma
 		return domain.ModelStepConfig{}, fmt.Errorf("invalid model step %q", step)
 	}
 	row := s.db.QueryRowContext(ctx, `
-SELECT step, base_url, model, api_key, input_price_per_1m, output_price_per_1m, enabled, updated_at
+SELECT step, base_url, model, api_key, tiered_pricing,
+       peak_cache_hit_input_per_1m, peak_cache_miss_input_per_1m, peak_output_per_1m,
+       offpeak_cache_hit_input_per_1m, offpeak_cache_miss_input_per_1m, offpeak_output_per_1m,
+       enabled, updated_at
 FROM model_configs WHERE step = ?`, string(step))
 	cfg, err := scanModelConfig(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -89,18 +95,29 @@ func (s *Store) UpsertModelConfig(ctx context.Context, in domain.ModelStepConfig
 	ts := now.In(clock.ShanghaiLocation).Format(time.RFC3339Nano)
 	_, err := s.db.ExecContext(ctx, `
 INSERT INTO model_configs (
-	step, base_url, model, api_key, input_price_per_1m, output_price_per_1m, enabled, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	step, base_url, model, api_key, tiered_pricing,
+	peak_cache_hit_input_per_1m, peak_cache_miss_input_per_1m, peak_output_per_1m,
+	offpeak_cache_hit_input_per_1m, offpeak_cache_miss_input_per_1m, offpeak_output_per_1m,
+	enabled, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(step) DO UPDATE SET
 	base_url = excluded.base_url,
 	model = excluded.model,
 	api_key = excluded.api_key,
-	input_price_per_1m = excluded.input_price_per_1m,
-	output_price_per_1m = excluded.output_price_per_1m,
+	tiered_pricing = excluded.tiered_pricing,
+	peak_cache_hit_input_per_1m = excluded.peak_cache_hit_input_per_1m,
+	peak_cache_miss_input_per_1m = excluded.peak_cache_miss_input_per_1m,
+	peak_output_per_1m = excluded.peak_output_per_1m,
+	offpeak_cache_hit_input_per_1m = excluded.offpeak_cache_hit_input_per_1m,
+	offpeak_cache_miss_input_per_1m = excluded.offpeak_cache_miss_input_per_1m,
+	offpeak_output_per_1m = excluded.offpeak_output_per_1m,
 	enabled = excluded.enabled,
 	updated_at = excluded.updated_at`,
 		string(in.Step), strings.TrimSpace(in.BaseURL), strings.TrimSpace(in.Model), apiKey,
-		in.InputPricePer1M, in.OutputPricePer1M, boolToInt(in.Enabled), ts,
+		boolToInt(in.TieredPricing),
+		in.PeakPrice.CacheHitInputPer1M, in.PeakPrice.CacheMissInputPer1M, in.PeakPrice.OutputPer1M,
+		in.OffpeakPrice.CacheHitInputPer1M, in.OffpeakPrice.CacheMissInputPer1M, in.OffpeakPrice.OutputPer1M,
+		boolToInt(in.Enabled), ts,
 	)
 	if err != nil {
 		return domain.ModelStepConfig{}, fmt.Errorf("upsert model config %s: %w", in.Step, err)
@@ -112,16 +129,21 @@ func scanModelConfig(row scannable) (domain.ModelStepConfig, error) {
 	var (
 		cfg        domain.ModelStepConfig
 		stepStr    string
+		tieredInt  int
 		enabledInt int
 		updatedStr string
 	)
 	if err := row.Scan(
 		&stepStr, &cfg.BaseURL, &cfg.Model, &cfg.APIKey,
-		&cfg.InputPricePer1M, &cfg.OutputPricePer1M, &enabledInt, &updatedStr,
+		&tieredInt,
+		&cfg.PeakPrice.CacheHitInputPer1M, &cfg.PeakPrice.CacheMissInputPer1M, &cfg.PeakPrice.OutputPer1M,
+		&cfg.OffpeakPrice.CacheHitInputPer1M, &cfg.OffpeakPrice.CacheMissInputPer1M, &cfg.OffpeakPrice.OutputPer1M,
+		&enabledInt, &updatedStr,
 	); err != nil {
 		return domain.ModelStepConfig{}, err
 	}
 	cfg.Step = domain.ModelStep(stepStr)
+	cfg.TieredPricing = tieredInt != 0
 	cfg.Enabled = enabledInt != 0
 	if updatedStr != "" {
 		cfg.UpdatedAt = parseTimestamp(updatedStr)
@@ -135,21 +157,21 @@ func (s *Store) GetBudgetStatus(ctx context.Context, now time.Time) (domain.Budg
 	month := ShanghaiMonth(now)
 
 	var (
-		limitUSD     float64
+		limitCNY     float64
 		trippedMonth string
 		trippedAtStr string
 	)
 	err := s.db.QueryRowContext(ctx, `
-SELECT monthly_limit_usd, tripped_month, tripped_at
-FROM budget_settings WHERE id = 1`).Scan(&limitUSD, &trippedMonth, &trippedAtStr)
+SELECT monthly_limit_cny, tripped_month, tripped_at
+FROM budget_settings WHERE id = 1`).Scan(&limitCNY, &trippedMonth, &trippedAtStr)
 	if errors.Is(err, sql.ErrNoRows) {
-		limitUSD = domain.DefaultMonthlyBudgetUSD
+		limitCNY = domain.DefaultMonthlyBudgetCNY
 	} else if err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("query budget_settings: %w", err)
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-SELECT step, COUNT(1), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), COALESCE(SUM(cost_usd), 0)
+SELECT step, COUNT(1), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), COALESCE(SUM(cost_cny), 0)
 FROM model_usage_logs
 WHERE month = ?
 GROUP BY step`, month)
@@ -159,19 +181,19 @@ GROUP BY step`, month)
 	defer rows.Close()
 
 	stepMap := make(map[domain.ModelStep]domain.StepUsageSummary, len(domain.AllModelSteps))
-	var spentUSD float64
+	var spentCNY float64
 	for rows.Next() {
 		var (
 			stepStr string
 			sum     domain.StepUsageSummary
 		)
-		if err := rows.Scan(&stepStr, &sum.Calls, &sum.InputTokens, &sum.OutputTokens, &sum.CostUSD); err != nil {
+		if err := rows.Scan(&stepStr, &sum.Calls, &sum.InputTokens, &sum.OutputTokens, &sum.CostCNY); err != nil {
 			return domain.BudgetStatus{}, err
 		}
 		sum.Step = domain.ModelStep(stepStr)
 		sum.Label = sum.Step.Label()
 		stepMap[sum.Step] = sum
-		spentUSD += sum.CostUSD
+		spentCNY += sum.CostCNY
 	}
 	if err := rows.Err(); err != nil {
 		return domain.BudgetStatus{}, err
@@ -189,14 +211,14 @@ GROUP BY step`, month)
 		}
 	}
 
-	remaining := math.Max(0, limitUSD-spentUSD)
-	tripped := budgetLimitReached(spentUSD, limitUSD)
+	remaining := math.Max(0, limitCNY-spentCNY)
+	tripped := budgetLimitReached(spentCNY, limitCNY)
 
 	status := domain.BudgetStatus{
 		Month:           month,
-		MonthlyLimitUSD: limitUSD,
-		SpentUSD:        spentUSD,
-		RemainingUSD:    remaining,
+		MonthlyLimitCNY: limitCNY,
+		SpentCNY:        spentCNY,
+		RemainingCNY:    remaining,
 		Tripped:         tripped,
 		StepBreakdown:   breakdown,
 	}
@@ -208,15 +230,15 @@ GROUP BY step`, month)
 	return status, nil
 }
 
-func budgetLimitReached(spentUSD, limitUSD float64) bool {
-	return limitUSD <= 0 || spentUSD+budgetEpsilon >= limitUSD
+func budgetLimitReached(spentCNY, limitCNY float64) bool {
+	return limitCNY <= 0 || spentCNY+budgetEpsilon >= limitCNY
 }
 
-// UpdateMonthlyBudgetLimit updates the monthly hard USD cap atomically.
+// UpdateMonthlyBudgetLimit updates the monthly hard CNY cap atomically.
 // If the new cap exceeds current-month spend, any active 预算熔断 marker is cleared immediately.
-func (s *Store) UpdateMonthlyBudgetLimit(ctx context.Context, limitUSD float64, now time.Time) (domain.BudgetStatus, error) {
-	if limitUSD <= 0 {
-		return domain.BudgetStatus{}, errors.New("monthly_limit_usd must be positive")
+func (s *Store) UpdateMonthlyBudgetLimit(ctx context.Context, limitCNY float64, now time.Time) (domain.BudgetStatus, error) {
+	if limitCNY <= 0 {
+		return domain.BudgetStatus{}, errors.New("monthly_limit_cny must be positive")
 	}
 
 	month := ShanghaiMonth(now)
@@ -228,23 +250,23 @@ func (s *Store) UpdateMonthlyBudgetLimit(ctx context.Context, limitUSD float64, 
 	}
 	defer tx.Rollback()
 
-	var spentUSD float64
+	var spentCNY float64
 	if err := tx.QueryRowContext(ctx, `
-SELECT COALESCE(SUM(cost_usd), 0) FROM model_usage_logs WHERE month = ?`, month).Scan(&spentUSD); err != nil {
+SELECT COALESCE(SUM(cost_cny), 0) FROM model_usage_logs WHERE month = ?`, month).Scan(&spentCNY); err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("sum monthly spend: %w", err)
 	}
 
 	trippedMonth := ""
 	trippedAt := ""
-	if budgetLimitReached(spentUSD, limitUSD) {
+	if budgetLimitReached(spentCNY, limitCNY) {
 		trippedMonth = month
 		trippedAt = ts
 	}
 
 	if _, err := tx.ExecContext(ctx, `
 UPDATE budget_settings
-SET monthly_limit_usd = ?, tripped_month = ?, tripped_at = ?, updated_at = ?
-WHERE id = 1`, limitUSD, trippedMonth, trippedAt, ts); err != nil {
+SET monthly_limit_cny = ?, tripped_month = ?, tripped_at = ?, updated_at = ?
+WHERE id = 1`, limitCNY, trippedMonth, trippedAt, ts); err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("update budget limit: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -279,26 +301,26 @@ func (s *Store) RecordModelUsage(ctx context.Context, entry domain.ModelUsageLog
 
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO model_usage_logs (
-	material_id, interest_id, step, attempt, model, input_tokens, output_tokens, cost_usd, month, created_at
+	material_id, interest_id, step, attempt, model, input_tokens, output_tokens, cost_cny, month, created_at
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		matID, intID, string(entry.Step), attempt, entry.Model,
-		entry.InputTokens, entry.OutputTokens, entry.CostUSD, month, ts,
+		entry.InputTokens, entry.OutputTokens, entry.CostCNY, month, ts,
 	); err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("insert model_usage_logs: %w", err)
 	}
 
-	var limitUSD, spentUSD float64
+	var limitCNY, spentCNY float64
 	var curTrippedMonth string
 	if err := tx.QueryRowContext(ctx, `
-SELECT monthly_limit_usd, tripped_month FROM budget_settings WHERE id = 1`).Scan(&limitUSD, &curTrippedMonth); err != nil {
+SELECT monthly_limit_cny, tripped_month FROM budget_settings WHERE id = 1`).Scan(&limitCNY, &curTrippedMonth); err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("read budget settings in tx: %w", err)
 	}
 	if err := tx.QueryRowContext(ctx, `
-SELECT COALESCE(SUM(cost_usd), 0) FROM model_usage_logs WHERE month = ?`, month).Scan(&spentUSD); err != nil {
+SELECT COALESCE(SUM(cost_cny), 0) FROM model_usage_logs WHERE month = ?`, month).Scan(&spentCNY); err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("sum monthly spend in tx: %w", err)
 	}
 
-	if budgetLimitReached(spentUSD, limitUSD) && curTrippedMonth != month {
+	if budgetLimitReached(spentCNY, limitCNY) && curTrippedMonth != month {
 		if _, err := tx.ExecContext(ctx, `
 UPDATE budget_settings SET tripped_month = ?, tripped_at = ?, updated_at = ? WHERE id = 1`,
 			month, ts, ts); err != nil {

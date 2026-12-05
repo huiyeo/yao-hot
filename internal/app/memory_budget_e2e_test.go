@@ -156,12 +156,13 @@ func TestMemoryBudgetAndLoadAcceptance(t *testing.T) {
 
 	// Configure embedding model first (free) so 14-day vector recall index can be populated.
 	resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/embedding", map[string]any{
-		"base_url":            h.ExternalMock.URL + "/mock",
-		"model":               "BAAI/bge-m3",
-		"api_key":             "mock-siliconflow-key",
-		"input_price_per_1m":  0,
-		"output_price_per_1m": 0,
-		"enabled":             true,
+		"base_url":                     h.ExternalMock.URL + "/mock",
+		"model":                        "BAAI/bge-m3",
+		"api_key":                      "mock-siliconflow-key",
+		"peak_cache_hit_input_per_1m":  0,
+		"peak_cache_miss_input_per_1m": 0,
+		"peak_output_per_1m":           0,
+		"enabled":                      true,
 	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("configure embedding model failed: %d %s", resp.StatusCode, string(body))
@@ -269,12 +270,13 @@ func TestMemoryBudgetAndLoadAcceptance(t *testing.T) {
 		domain.ModelStepEventReview,
 	} {
 		r, b := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+string(step), map[string]any{
-			"base_url":            h.ExternalMock.URL + "/mock",
-			"model":               "deepseek-flash",
-			"api_key":             "mock-deepseek-key",
-			"input_price_per_1m":  0.27,
-			"output_price_per_1m": 1.10,
-			"enabled":             true,
+			"base_url":                     h.ExternalMock.URL + "/mock",
+			"model":                        "deepseek-flash",
+			"api_key":                      "mock-deepseek-key",
+			"peak_cache_hit_input_per_1m":  0.27,
+			"peak_cache_miss_input_per_1m": 0.27,
+			"peak_output_per_1m":           1.10,
+			"enabled":                      true,
 		})
 		if r.StatusCode != http.StatusOK {
 			t.Fatalf("configure model %s failed: %d %s", step, r.StatusCode, string(b))

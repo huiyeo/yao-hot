@@ -528,7 +528,7 @@ func (g *Gateway) invokePaidChat(
 
 	inTok := chatResp.Usage.PromptTokens
 	outTok := chatResp.Usage.CompletionTokens
-	costUSD := cfg.CalculateCostUSD(inTok, outTok)
+	costCNY := cfg.CalculateCostCNY(0, inTok, outTok, g.clk.Now())
 
 	if _, err := g.store.RecordModelUsage(ctx, domain.ModelUsageLog{
 		MaterialID:   materialID,
@@ -538,7 +538,7 @@ func (g *Gateway) invokePaidChat(
 		Model:        cfg.Model,
 		InputTokens:  inTok,
 		OutputTokens: outTok,
-		CostUSD:      costUSD,
+		CostCNY:      costCNY,
 	}, g.clk.Now()); err != nil {
 		return "", err
 	}

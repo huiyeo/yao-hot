@@ -86,19 +86,20 @@ func TestLifecycle_ExpiredMaterials72hAndBudgetRecovery(t *testing.T) {
 		{"write", "mock-write"},
 	} {
 		resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+st.step, map[string]any{
-			"base_url":            h.ExternalMock.URL + "/v1",
-			"model":               st.model,
-			"api_key":             "sk-test",
-			"input_price_per_1m":  20.0,
-			"output_price_per_1m": 20.0,
-			"enabled":             true,
+			"base_url":                     h.ExternalMock.URL + "/v1",
+			"model":                        st.model,
+			"api_key":                      "sk-test",
+			"peak_cache_hit_input_per_1m":  20.0,
+			"peak_cache_miss_input_per_1m": 20.0,
+			"peak_output_per_1m":           20.0,
+			"enabled":                      true,
 		})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("configure model %s: %d %s", st.step, resp.StatusCode, string(body))
 		}
 	}
 	bResp, bBody := h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{
-		"monthly_limit_usd": 0.05,
+		"monthly_limit_cny": 0.05,
 	})
 	if bResp.StatusCode != http.StatusOK {
 		t.Fatalf("update budget: %d %s", bResp.StatusCode, string(bBody))
@@ -167,7 +168,7 @@ func TestLifecycle_ExpiredMaterials72hAndBudgetRecovery(t *testing.T) {
 	// 3. Advance clock into next Asia/Shanghai month (>72h later: 2027-01-01 08:00), so budget resets.
 	h.Clock.Set(time.Date(2027, 1, 1, 8, 0, 0, 0, clock.ShanghaiLocation))
 	// Raise budget limit so M_fresh can complete all steps cleanly.
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 10.0})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 10.0})
 
 	// Push M_fresh at 2027-01-01 08:00 (<= 72h).
 	pushMaterial("Fresh January Material Title", "https://example.com/fresh-jan", "Fresh January breakthrough content.")
@@ -957,12 +958,13 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 		{"write", "mock-write"},
 	} {
 		resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+st.step, map[string]any{
-			"base_url":            h.ExternalMock.URL + "/v1",
-			"model":               st.model,
-			"api_key":             "sk-test",
-			"input_price_per_1m":  10.0,
-			"output_price_per_1m": 10.0,
-			"enabled":             true,
+			"base_url":                     h.ExternalMock.URL + "/v1",
+			"model":                        st.model,
+			"api_key":                      "sk-test",
+			"peak_cache_hit_input_per_1m":  10.0,
+			"peak_cache_miss_input_per_1m": 10.0,
+			"peak_output_per_1m":           10.0,
+			"enabled":                      true,
 		})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("configure model %s: %d %s", st.step, resp.StatusCode, string(body))
@@ -1007,7 +1009,7 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 	}
 
 	// 1. First push a completed selected material and a completed rejected material with generous budget.
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 1.0})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 1.0})
 	pushMat("Completed Selected Material", "https://example.com/completed-selected", "This material finishes selection and writing.")
 	pushMat("Completed Rejected Material", "https://example.com/completed-rejected", "This material finishes scoring as rejected.")
 	if resp, body := h.DoJSON(owner, http.MethodPost, "/admin/api/pipeline/run", nil); resp.StatusCode != http.StatusOK {
@@ -1019,13 +1021,13 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 		_, b := h.DoJSON(owner, http.MethodGet, "/admin/api/budget", nil)
 		var bs domain.BudgetStatus
 		_ = json.Unmarshal(b, &bs)
-		return bs.SpentUSD
+		return bs.SpentCNY
 	}
 
 	// 2. Push Partial Scored Material with budget for exactly 3 calls (1 prescreen + 2 blind scores = $0.036),
 	//    so it reaches status='scored' and trips the monthly budget right before writing.
 	spendBeforeScored := getSpend()
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": spendBeforeScored + 0.036})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": spendBeforeScored + 0.036})
 	pushMat("Partial Scored Material", "https://example.com/partial-scored", "Scored twice then budget tripped before write.")
 	if resp, body := h.DoJSON(owner, http.MethodPost, "/admin/api/pipeline/run", nil); resp.StatusCode != http.StatusOK {
 		t.Fatalf("pipeline run scored: %d %s", resp.StatusCode, string(body))
@@ -1040,7 +1042,7 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 	// 3. Advance clock >72h into next Asia/Shanghai month (budget resets) and run pipeline.
 	h.Clock.Set(time.Date(2027, 1, 1, 9, 0, 0, 0, clock.ShanghaiLocation))
 	owner = h.LoginAsOwner()
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 10.0})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 10.0})
 
 	llmMu.Lock()
 	seenBodies = nil
@@ -1059,7 +1061,7 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 	// 4. Push Partial Pending Material with budget for exactly 1 call (1 prescreen = $0.012),
 	//    so it passes prescreen (status='pending') and trips the monthly budget before scoring.
 	spendBeforePending := getSpend()
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": spendBeforePending + 0.012})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": spendBeforePending + 0.012})
 	pushMat("Partial Pending Material", "https://example.com/partial-pending", "Prescreened PASS then budget tripped before score.")
 	if resp, body := h.DoJSON(owner, http.MethodPost, "/admin/api/pipeline/run", nil); resp.StatusCode != http.StatusOK {
 		t.Fatalf("pipeline run pending: %d %s", resp.StatusCode, string(body))
@@ -1073,7 +1075,7 @@ func TestLifecycle_PartiallyQueuedMaterialsExpireAfter72hBudgetRecovery(t *testi
 	// 5. Advance clock >72h into next Asia/Shanghai month (Feb 2027) and run pipeline.
 	h.Clock.Set(time.Date(2027, 2, 1, 9, 0, 0, 0, clock.ShanghaiLocation))
 	owner = h.LoginAsOwner()
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 10.0})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 10.0})
 
 	llmMu.Lock()
 	seenBodies = nil

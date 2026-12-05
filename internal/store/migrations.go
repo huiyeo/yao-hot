@@ -527,6 +527,27 @@ CREATE TABLE IF NOT EXISTS bootstrap_state (
 );
 `,
 	},
+	{
+		version: 13,
+		name:    "cny_tiered_model_pricing",
+		sql: `
+-- 全站币种从美元改为人民币：旧美元价格与旧美元成本保留在 legacy 列，不换算、不重算。
+ALTER TABLE model_configs RENAME COLUMN input_price_per_1m TO legacy_input_price_usd_per_1m;
+ALTER TABLE model_configs RENAME COLUMN output_price_per_1m TO legacy_output_price_usd_per_1m;
+ALTER TABLE model_configs ADD COLUMN tiered_pricing INTEGER NOT NULL DEFAULT 0 CHECK (tiered_pricing IN (0, 1));
+ALTER TABLE model_configs ADD COLUMN peak_cache_hit_input_per_1m REAL NOT NULL DEFAULT 0;
+ALTER TABLE model_configs ADD COLUMN peak_cache_miss_input_per_1m REAL NOT NULL DEFAULT 0;
+ALTER TABLE model_configs ADD COLUMN peak_output_per_1m REAL NOT NULL DEFAULT 0;
+ALTER TABLE model_configs ADD COLUMN offpeak_cache_hit_input_per_1m REAL NOT NULL DEFAULT 0;
+ALTER TABLE model_configs ADD COLUMN offpeak_cache_miss_input_per_1m REAL NOT NULL DEFAULT 0;
+ALTER TABLE model_configs ADD COLUMN offpeak_output_per_1m REAL NOT NULL DEFAULT 0;
+
+ALTER TABLE model_usage_logs RENAME COLUMN cost_usd TO legacy_cost_usd;
+ALTER TABLE model_usage_logs ADD COLUMN cost_cny REAL NOT NULL DEFAULT 0;
+
+ALTER TABLE budget_settings RENAME COLUMN monthly_limit_usd TO monthly_limit_cny;
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

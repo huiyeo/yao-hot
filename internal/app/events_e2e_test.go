@@ -184,8 +184,8 @@ func TestEmbeddingIngestDegradeAndRecomputeLast14Days(t *testing.T) {
 	_, bBody := h.DoJSON(owner, http.MethodGet, "/admin/api/budget", nil)
 	var bStatus domain.BudgetStatus
 	_ = json.Unmarshal(bBody, &bStatus)
-	if bStatus.SpentUSD != 0 {
-		t.Fatalf("free embedding calls must not charge paid budget, got spent=%f", bStatus.SpentUSD)
+	if bStatus.SpentCNY != 0 {
+		t.Fatalf("free embedding calls must not charge paid budget, got spent=%f", bStatus.SpentCNY)
 	}
 
 	// Verify persistence of embeddings across app restart.
@@ -424,12 +424,13 @@ func TestEventGroupingRelationsReviewDedupAnd14DayRecall(t *testing.T) {
 		{"event_review", "mock-event-review-model", 1.0, 2.0},
 	} {
 		resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+extra.step, map[string]any{
-			"base_url":            llmBase,
-			"model":               extra.model,
-			"api_key":             "sk-" + extra.step,
-			"input_price_per_1m":  extra.inP,
-			"output_price_per_1m": extra.outP,
-			"enabled":             true,
+			"base_url":                     llmBase,
+			"model":                        extra.model,
+			"api_key":                      "sk-" + extra.step,
+			"peak_cache_hit_input_per_1m":  extra.inP,
+			"peak_cache_miss_input_per_1m": extra.inP,
+			"peak_output_per_1m":           extra.outP,
+			"enabled":                      true,
 		})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("configure %s failed: %d %s", extra.step, resp.StatusCode, string(body))
@@ -615,7 +616,7 @@ func TestEventGroupingRelationsReviewDedupAnd14DayRecall(t *testing.T) {
 			reviewCalls = s.Calls
 		}
 	}
-	if groupCalls == 0 || reviewCalls == 0 || bStatus.SpentUSD <= 0 {
+	if groupCalls == 0 || reviewCalls == 0 || bStatus.SpentCNY <= 0 {
 		t.Fatalf("expected event_group and event_review billed in budget ledger, got %+v", bStatus)
 	}
 }
@@ -699,12 +700,13 @@ func TestGlobalHeatDecaySnapshotsNewAndRising(t *testing.T) {
 
 	configureAllModelSteps(t, h, owner, llmBase, 0.5, 1.0)
 	resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/event_group", map[string]any{
-		"base_url":            llmBase,
-		"model":               "mock-event-group",
-		"api_key":             "sk-eg",
-		"input_price_per_1m":  0.5,
-		"output_price_per_1m": 1.0,
-		"enabled":             true,
+		"base_url":                     llmBase,
+		"model":                        "mock-event-group",
+		"api_key":                      "sk-eg",
+		"peak_cache_hit_input_per_1m":  0.5,
+		"peak_cache_miss_input_per_1m": 0.5,
+		"peak_output_per_1m":           1.0,
+		"enabled":                      true,
 	})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("configure event_group failed: %d %s", resp.StatusCode, string(body))
@@ -1155,10 +1157,10 @@ func TestEventGroupingBudgetTripAndPrivateSeedSanitization(t *testing.T) {
 	})
 	h.DoJSON(owner, http.MethodPut, "/admin/api/models/event_group", map[string]any{
 		"base_url": llmBase, "model": "mock-eg", "api_key": "sk-eg",
-		"input_price_per_1m": 50.0, "output_price_per_1m": 100.0, "enabled": true,
+		"peak_cache_hit_input_per_1m": 50.0, "peak_cache_miss_input_per_1m": 50.0, "peak_output_per_1m": 100.0, "enabled": true,
 	})
 	// Cap budget at $0.30 -> allows 3 paid event_group calls.
-	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_usd": 0.30})
+	h.DoJSON(owner, http.MethodPut, "/admin/api/budget", map[string]any{"monthly_limit_cny": 0.30})
 
 	mustCreateSource(t, h, owner, map[string]any{
 		"name": "私密首发源", "kind": "push", "tier": 1, "push_token": "tok-pseed", "interest_ids": []int64{privSec},

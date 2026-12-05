@@ -23,15 +23,15 @@
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
           <div>
             <div class="muted">本月累计花费</div>
-            <div class="mono" style="font-size:18px;font-weight:700;">${{printf "%.4f" .Budget.SpentUSD}}</div>
+            <div class="mono" style="font-size:18px;font-weight:700;">¥{{printf "%.4f" .Budget.SpentCNY}}</div>
           </div>
           <div>
             <div class="muted">月度硬上限</div>
-            <div class="mono" style="font-size:18px;font-weight:700;">${{printf "%.2f" .Budget.MonthlyLimitUSD}}</div>
+            <div class="mono" style="font-size:18px;font-weight:700;">¥{{printf "%.2f" .Budget.MonthlyLimitCNY}}</div>
           </div>
           <div>
             <div class="muted">剩余可用预算</div>
-            <div class="mono" style="font-size:18px;font-weight:700;">${{printf "%.4f" .Budget.RemainingUSD}}</div>
+            <div class="mono" style="font-size:18px;font-weight:700;">¥{{printf "%.4f" .Budget.RemainingCNY}}</div>
           </div>
         </div>
         {{if .Budget.Tripped}}
@@ -41,8 +41,8 @@
         {{end}}
         <form onsubmit="updateMonthlyBudget(event)" style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;">
           <div class="field" style="margin:0;flex:1;min-width:160px;">
-            <label>调整月度费用上限（美元，调高可解除预算熔断）</label>
-            <input class="input mono" type="number" step="0.01" min="0.01" name="monthly_limit_usd" value="{{printf "%.2f" .Budget.MonthlyLimitUSD}}" required />
+            <label>调整月度费用上限（人民币元，调高可解除预算熔断）</label>
+            <input class="input mono" type="number" step="0.01" min="0.01" name="monthly_limit_cny" value="{{printf "%.2f" .Budget.MonthlyLimitCNY}}" required />
           </div>
           <button class="btn btn-primary" type="submit">保存上限</button>
         </form>
@@ -64,7 +64,7 @@
                 <td style="padding:4px 6px;">{{.Label}}</td>
                 <td style="padding:4px 6px;">{{.Calls}}</td>
                 <td style="padding:4px 6px;">{{.InputTokens}} / {{.OutputTokens}}</td>
-                <td style="padding:4px 6px;">${{printf "%.4f" .CostUSD}}</td>
+                <td style="padding:4px 6px;">¥{{printf "%.4f" .CostCNY}}</td>
               </tr>
             {{end}}
           </tbody>
@@ -117,9 +117,19 @@
           <div class="field"><label>接口地址（Base URL）</label><input class="input mono" name="base_url" value="{{.BaseURL}}" placeholder="{{if eq .Step "embedding"}}https://api.siliconflow.cn/v1{{else}}https://api.openai.com/v1{{end}}" /></div>
           <div class="field"><label>模型名称</label><input class="input mono" name="model" value="{{.Model}}" placeholder="{{if eq .Step "embedding"}}BAAI/bge-m3{{else}}如：gpt-4o-mini{{end}}" /></div>
           <div class="field"><label>API 密钥（留空保留原密钥）</label><input class="input mono" type="password" name="api_key" placeholder="{{if .APIKeySet}}已保存，留空保持不变{{else}}sk-...{{end}}" /></div>
-          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px;">
-            <div><label class="muted">输入单价 ($/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="input_price_per_1m" value="{{.InputPricePer1M}}" /></div>
-            <div><label class="muted">输出单价 ($/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="output_price_per_1m" value="{{.OutputPricePer1M}}" /></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;">
+            <div><label class="muted">高峰 输入单价-缓存命中 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="peak_cache_hit_input_per_1m" value="{{.PeakCacheHitInputPer1M}}" /></div>
+            <div><label class="muted">高峰 输入单价-缓存未命中 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="peak_cache_miss_input_per_1m" value="{{.PeakCacheMissInputPer1M}}" /></div>
+            <div><label class="muted">高峰 输出单价 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="peak_output_per_1m" value="{{.PeakOutputPer1M}}" /></div>
+            <div><label class="muted">空闲 输入单价-缓存命中 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="offpeak_cache_hit_input_per_1m" value="{{.OffpeakCacheHitInputPer1M}}" /></div>
+            <div><label class="muted">空闲 输入单价-缓存未命中 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="offpeak_cache_miss_input_per_1m" value="{{.OffpeakCacheMissInputPer1M}}" /></div>
+            <div><label class="muted">空闲 输出单价 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="offpeak_output_per_1m" value="{{.OffpeakOutputPer1M}}" /></div>
+          </div>
+          <div class="field">
+            <label style="display:inline-flex;align-items:center;gap:6px;">
+              <input type="checkbox" name="tiered_pricing" {{if .TieredPricing}}checked{{end}} />
+              <span>分时计价（高峰/空闲，仅 DeepSeek 分时模型启用；非分时模型只用高峰一组价格）</span>
+            </label>
           </div>
           <div class="field">
             <label style="display:inline-flex;align-items:center;gap:6px;">
@@ -632,8 +642,13 @@
       base_url: String(fd.get('base_url') || '').trim(),
       model: String(fd.get('model') || '').trim(),
       api_key: String(fd.get('api_key') || '').trim(),
-      input_price_per_1m: Number(fd.get('input_price_per_1m') || 0),
-      output_price_per_1m: Number(fd.get('output_price_per_1m') || 0),
+      tiered_pricing: fd.get('tiered_pricing') === 'on',
+      peak_cache_hit_input_per_1m: Number(fd.get('peak_cache_hit_input_per_1m') || 0),
+      peak_cache_miss_input_per_1m: Number(fd.get('peak_cache_miss_input_per_1m') || 0),
+      peak_output_per_1m: Number(fd.get('peak_output_per_1m') || 0),
+      offpeak_cache_hit_input_per_1m: Number(fd.get('offpeak_cache_hit_input_per_1m') || 0),
+      offpeak_cache_miss_input_per_1m: Number(fd.get('offpeak_cache_miss_input_per_1m') || 0),
+      offpeak_output_per_1m: Number(fd.get('offpeak_output_per_1m') || 0),
       enabled: !!(enabledEl && enabledEl.checked)
     };
     var res = await fetch('/admin/api/models/' + encodeURIComponent(step), {
@@ -650,7 +665,7 @@
     var res = await fetch('/admin/api/budget', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ monthly_limit_usd: Number(fd.get('monthly_limit_usd') || 0) })
+      body: JSON.stringify({ monthly_limit_cny: Number(fd.get('monthly_limit_cny') || 0) })
     });
     if (res.ok) { window.location.reload(); }
     else { var d = await res.json(); alert('更新月度上限失败：' + (d.error || res.status)); }

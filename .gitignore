@@ -1,6 +1,6 @@
 /yao-hot
 /bin/
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
