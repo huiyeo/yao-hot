@@ -7,7 +7,7 @@ param([switch]$Quick)
 . "$PSScriptRoot/env.ps1"
 Set-Location $Root
 
-$unformatted = git ls-files '*.go' | ForEach-Object {
+$unformatted = git ls-files --cached --others --exclude-standard '*.go' | ForEach-Object {
     $out = & $GofmtExe -l $_
     if ($out) { $out }
 }

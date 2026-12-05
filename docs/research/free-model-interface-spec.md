@@ -166,7 +166,7 @@
 
 ## 六、接入实测核对清单
 
-拿到 key 后逐项实测，判据写明。所有命令把 key 放在环境变量里，不写进命令历史。
+拿到 key 后逐项实测，判据写明。密钥放仓库外 `/root/.config/yao-hot/live.env`（权限 600），按 `docs/agents/dev-env.md` 的「真实模型核对」加载后执行 `go test -tags live ./internal/llm -run TestLiveFreeModelGateway -v`。下面的 curl 只作为单项手查参考，命令中的 key 用环境变量，不写进命令参数与仓库。
 
 ### 1. 智谱基础调用与 JSON 输出
 

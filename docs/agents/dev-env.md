@@ -8,7 +8,14 @@ Windows 11 开发机（以及 Linux/WSL 主机，见「Go」一节的平台说�
 - `%LOCALAPPDATA%\go-build` 与 `%USERPROFILE%\go\pkg\mod` 不可写；所有缓存固定在仓库内 `.tools/`（已 gitignore）。
 - 直接用 `script/go.ps1 <go 子命令>`，它设好 `GOCACHE`、`GOMODCACHE`、`GOPATH`、`GOTMPDIR`、`TEMP`、`TMP`。
 - 提交前跑 `script/check.ps1`（gofmt + go vet + go test），与 CI 同一组命令。
-- Linux/WSL 主机没有 `pwsh`：直接使用 `go`、`gofmt` 与 `script/check.sh`（gofmt + go vet + shellcheck（已安装时）+ `bash script/update_sh_test.sh` + go test，覆盖 CI 的本地可跑部分；`actionlint` 仅 CI 跑）；`script/env.ps1` 里的 `GOCACHE`、`GOMODCACHE` 等只对 Windows 有效。
+- Linux/WSL 主机没有 `pwsh`：直接使用 `go`、`gofmt` 与 `script/check.sh`（gofmt + go vet + shellcheck（已安装时）+ `bash script/update_sh_test.sh` + go test，覆盖 CI 的本地可跑部分；`actionlint` 仅 CI 跑）；`script/check.sh` 自行把 `GOCACHE`、`TEMP`、`TMP` 指到仓库内 `.tools/`，裸跑 `go` 命令时自行设置同样的变量；`script/env.ps1` 里的 `GOCACHE`、`GOMODCACHE` 等只对 Windows 有效。
+
+## 真实模型核对
+
+- 密钥只放仓库外的 `/root/.config/yao-hot/live.env`（权限 600），内容为 `ZHIPU_API_KEY=...` 与 `SILICONFLOW_API_KEY=...`；需要 Groq 时再加 `GROQ_API_KEY=...`。不要写进命令参数、文档或仓库。
+- 加载：`set -a; . /root/.config/yao-hot/live.env; set +a`，再执行 `go test -tags live ./internal/llm -run TestLiveFreeModelGateway -v`（Windows 用 `script/go.ps1 test -tags live ...`）。
+- 测试在缺少密钥时自动跳过；429 与 5xx 按 10 秒起、最长 60 秒退避重试。`GROQ_API_KEY` 存在时还会跑短输入降级检查。
+- 该测试只读真实接口、不写仓库；`internal/testkit` 的本地 mock 环境不能替代它。
 
 ## 临时目录
 
