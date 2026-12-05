@@ -171,7 +171,10 @@ FROM budget_settings WHERE id = 1`).Scan(&limitCNY, &trippedMonth, &trippedAtStr
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-SELECT step, COUNT(1), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), COALESCE(SUM(cost_cny), 0)
+SELECT step, COUNT(1),
+       COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
+       COALESCE(SUM(cache_hit_input_tokens), 0), COALESCE(SUM(cache_miss_input_tokens), 0),
+       COALESCE(SUM(cost_cny), 0)
 FROM model_usage_logs
 WHERE month = ?
 GROUP BY step`, month)
@@ -187,11 +190,13 @@ GROUP BY step`, month)
 			stepStr string
 			sum     domain.StepUsageSummary
 		)
-		if err := rows.Scan(&stepStr, &sum.Calls, &sum.InputTokens, &sum.OutputTokens, &sum.CostCNY); err != nil {
+		if err := rows.Scan(&stepStr, &sum.Calls, &sum.InputTokens, &sum.OutputTokens,
+			&sum.CacheHitInputTokens, &sum.CacheMissInputTokens, &sum.CostCNY); err != nil {
 			return domain.BudgetStatus{}, err
 		}
 		sum.Step = domain.ModelStep(stepStr)
 		sum.Label = sum.Step.Label()
+		sum.CacheHitRate = domain.CacheHitRatePercent(sum.CacheHitInputTokens, sum.CacheMissInputTokens)
 		stepMap[sum.Step] = sum
 		spentCNY += sum.CostCNY
 	}
@@ -301,10 +306,12 @@ func (s *Store) RecordModelUsage(ctx context.Context, entry domain.ModelUsageLog
 
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO model_usage_logs (
-	material_id, interest_id, step, attempt, model, input_tokens, output_tokens, cost_cny, month, created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	material_id, interest_id, step, attempt, model, input_tokens, output_tokens,
+	cache_hit_input_tokens, cache_miss_input_tokens, cost_cny, month, created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		matID, intID, string(entry.Step), attempt, entry.Model,
-		entry.InputTokens, entry.OutputTokens, entry.CostCNY, month, ts,
+		entry.InputTokens, entry.OutputTokens,
+		entry.CacheHitInputTokens, entry.CacheMissInputTokens, entry.CostCNY, month, ts,
 	); err != nil {
 		return domain.BudgetStatus{}, fmt.Errorf("insert model_usage_logs: %w", err)
 	}

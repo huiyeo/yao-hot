@@ -87,23 +87,28 @@ func (s *Store) buildMaterialDiagnostic(ctx context.Context, mat domain.Material
 	}
 
 	var totalCost float64
-	var totalIn, totalOut int64
+	var totalIn, totalOut, totalCacheHit, totalCacheMiss int64
 	for _, l := range logs {
 		totalCost += l.CostCNY
 		totalIn += l.InputTokens
 		totalOut += l.OutputTokens
+		totalCacheHit += l.CacheHitInputTokens
+		totalCacheMiss += l.CacheMissInputTokens
 	}
 	return domain.MaterialDiagnostic{
-		Material:       mat,
-		Embedding:      embInfo,
-		EventGrouping:  grouping,
-		Prescreens:     prescreens,
-		Selections:     selections,
-		CorrectionLogs: correctionLogs,
-		UsageLogs:      logs,
-		TotalCostCNY:   totalCost,
-		TotalInputTok:  totalIn,
-		TotalOutputTok: totalOut,
+		Material:               mat,
+		Embedding:              embInfo,
+		EventGrouping:          grouping,
+		Prescreens:             prescreens,
+		Selections:             selections,
+		CorrectionLogs:         correctionLogs,
+		UsageLogs:              logs,
+		TotalCostCNY:           totalCost,
+		TotalInputTok:          totalIn,
+		TotalOutputTok:         totalOut,
+		TotalCacheHitInputTok:  totalCacheHit,
+		TotalCacheMissInputTok: totalCacheMiss,
+		CacheHitRate:           domain.CacheHitRatePercent(totalCacheHit, totalCacheMiss),
 	}, nil
 }
 
@@ -176,7 +181,9 @@ ORDER BY sel.interest_id ASC`, materialID)
 func (s *Store) ListUsageLogsForMaterial(ctx context.Context, materialID int64) ([]domain.ModelUsageLog, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT u.id, u.material_id, u.interest_id, COALESCE(i.name, ''),
-       u.step, u.attempt, u.model, u.input_tokens, u.output_tokens, u.cost_cny, u.month, u.created_at
+       u.step, u.attempt, u.model, u.input_tokens, u.output_tokens,
+       COALESCE(u.cache_hit_input_tokens, 0), COALESCE(u.cache_miss_input_tokens, 0),
+       u.cost_cny, u.month, u.created_at
 FROM model_usage_logs u
 LEFT JOIN interests i ON i.id = u.interest_id
 WHERE u.material_id = ?
@@ -197,7 +204,8 @@ ORDER BY u.id ASC`, materialID)
 		)
 		if err := rows.Scan(
 			&rec.ID, &matID, &intID, &rec.InterestName,
-			&stepStr, &rec.Attempt, &rec.Model, &rec.InputTokens, &rec.OutputTokens, &rec.CostCNY, &rec.Month, &createdStr,
+			&stepStr, &rec.Attempt, &rec.Model, &rec.InputTokens, &rec.OutputTokens,
+			&rec.CacheHitInputTokens, &rec.CacheMissInputTokens, &rec.CostCNY, &rec.Month, &createdStr,
 		); err != nil {
 			return nil, err
 		}

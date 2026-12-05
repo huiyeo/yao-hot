@@ -68,7 +68,7 @@
             </div>
             <div style="text-align:right;">
               <div class="mono" style="font-weight:600;font-size:14px;">花费 ¥{{printf "%.6f" $diag.TotalCostCNY}}</div>
-              <div class="muted mono">Token：入 {{$diag.TotalInputTok}} / 出 {{$diag.TotalOutputTok}}</div>
+              <div class="muted mono">Token：入 {{$diag.TotalInputTok}} / 出 {{$diag.TotalOutputTok}} · 缓存命中率 {{printf "%.1f%%" $diag.CacheHitRate}}</div>
             </div>
           </div>
 
@@ -264,6 +264,7 @@
                       <th style="padding:4px 6px;">次序</th>
                       <th style="padding:4px 6px;">模型</th>
                       <th style="padding:4px 6px;">输入 / 输出 Token</th>
+                      <th style="padding:4px 6px;">缓存命中 / 未命中</th>
                       <th style="padding:4px 6px;">花费</th>
                     </tr>
                   </thead>
@@ -275,6 +276,7 @@
                         <td style="padding:4px 6px;">第 {{.Attempt}} 次</td>
                         <td style="padding:4px 6px;">{{.Model}}</td>
                         <td style="padding:4px 6px;">{{.InputTokens}} / {{.OutputTokens}}</td>
+                        <td style="padding:4px 6px;">{{.CacheHitInputTokens}} / {{.CacheMissInputTokens}}</td>
                         <td style="padding:4px 6px;">¥{{printf "%.6f" .CostCNY}}</td>
                       </tr>
                     {{end}}

@@ -548,6 +548,15 @@ ALTER TABLE model_usage_logs ADD COLUMN cost_cny REAL NOT NULL DEFAULT 0;
 ALTER TABLE budget_settings RENAME COLUMN monthly_limit_usd TO monthly_limit_cny;
 `,
 	},
+	{
+		version: 14,
+		name:    "model_usage_cache_tokens",
+		sql: `
+-- 缓存命中与未命中的输入 token 数。历史行留空（NULL），读取时按 0 处理，不重算历史成本。
+ALTER TABLE model_usage_logs ADD COLUMN cache_hit_input_tokens INTEGER;
+ALTER TABLE model_usage_logs ADD COLUMN cache_miss_input_tokens INTEGER;
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

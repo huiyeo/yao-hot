@@ -184,12 +184,24 @@ func maskSecret(s string) string {
 
 // StepUsageSummary aggregates monthly token usage and CNY spend for one model step.
 type StepUsageSummary struct {
-	Step         ModelStep `json:"step"`
-	Label        string    `json:"label"`
-	Calls        int       `json:"calls"`
-	InputTokens  int64     `json:"input_tokens"`
-	OutputTokens int64     `json:"output_tokens"`
-	CostCNY      float64   `json:"cost_cny"`
+	Step                 ModelStep `json:"step"`
+	Label                string    `json:"label"`
+	Calls                int       `json:"calls"`
+	InputTokens          int64     `json:"input_tokens"`
+	OutputTokens         int64     `json:"output_tokens"`
+	CacheHitInputTokens  int64     `json:"cache_hit_input_tokens"`
+	CacheMissInputTokens int64     `json:"cache_miss_input_tokens"`
+	CacheHitRate         float64   `json:"cache_hit_rate"` // 百分比（0-100），无输入 token 时为 0
+	CostCNY              float64   `json:"cost_cny"`
+}
+
+// CacheHitRatePercent 返回缓存命中率百分比（0-100）。命中与未命中 token 都为 0 时返回 0。
+func CacheHitRatePercent(cacheHitInputTokens, cacheMissInputTokens int64) float64 {
+	total := cacheHitInputTokens + cacheMissInputTokens
+	if total <= 0 {
+		return 0
+	}
+	return float64(cacheHitInputTokens) / float64(total) * 100
 }
 
 // BudgetStatus reports the current Asia/Shanghai calendar month budget and 预算熔断 status.
@@ -205,18 +217,20 @@ type BudgetStatus struct {
 
 // ModelUsageLog records a single paid model invocation for billing and diagnostics.
 type ModelUsageLog struct {
-	ID           int64     `json:"id"`
-	MaterialID   *int64    `json:"material_id,omitempty"`
-	InterestID   *int64    `json:"interest_id,omitempty"`
-	InterestName string    `json:"interest_name,omitempty"`
-	Step         ModelStep `json:"step"`
-	Attempt      int       `json:"attempt"`
-	Model        string    `json:"model"`
-	InputTokens  int64     `json:"input_tokens"`
-	OutputTokens int64     `json:"output_tokens"`
-	CostCNY      float64   `json:"cost_cny"`
-	Month        string    `json:"month"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID                   int64     `json:"id"`
+	MaterialID           *int64    `json:"material_id,omitempty"`
+	InterestID           *int64    `json:"interest_id,omitempty"`
+	InterestName         string    `json:"interest_name,omitempty"`
+	Step                 ModelStep `json:"step"`
+	Attempt              int       `json:"attempt"`
+	Model                string    `json:"model"`
+	InputTokens          int64     `json:"input_tokens"`
+	OutputTokens         int64     `json:"output_tokens"`
+	CacheHitInputTokens  int64     `json:"cache_hit_input_tokens"`
+	CacheMissInputTokens int64     `json:"cache_miss_input_tokens"`
+	CostCNY              float64   `json:"cost_cny"`
+	Month                string    `json:"month"`
+	CreatedAt            time.Time `json:"created_at"`
 }
 
 // PrescreenVerdict is the tri-state 预筛 verdict for a 资料 in a 逐条评分 关注领域.
@@ -330,16 +344,19 @@ type SelectedCard struct {
 // MaterialDiagnostic aggregates a single 资料 with its 预筛 verdicts, dual raw scores,
 // embedding/event grouping info, 人工修正 logs, and model cost ledger.
 type MaterialDiagnostic struct {
-	Material       Material               `json:"material"`
-	Embedding      *MaterialEmbeddingInfo `json:"embedding,omitempty"`
-	EventGrouping  *MaterialEventGrouping `json:"event_grouping,omitempty"`
-	Prescreens     []PrescreenRecord      `json:"prescreens"`
-	Selections     []MaterialSelection    `json:"selections"`
-	CorrectionLogs []ManualCorrectionLog  `json:"correction_logs"`
-	UsageLogs      []ModelUsageLog        `json:"usage_logs"`
-	TotalCostCNY   float64                `json:"total_cost_cny"`
-	TotalInputTok  int64                  `json:"total_input_tokens"`
-	TotalOutputTok int64                  `json:"total_output_tokens"`
+	Material               Material               `json:"material"`
+	Embedding              *MaterialEmbeddingInfo `json:"embedding,omitempty"`
+	EventGrouping          *MaterialEventGrouping `json:"event_grouping,omitempty"`
+	Prescreens             []PrescreenRecord      `json:"prescreens"`
+	Selections             []MaterialSelection    `json:"selections"`
+	CorrectionLogs         []ManualCorrectionLog  `json:"correction_logs"`
+	UsageLogs              []ModelUsageLog        `json:"usage_logs"`
+	TotalCostCNY           float64                `json:"total_cost_cny"`
+	TotalInputTok          int64                  `json:"total_input_tokens"`
+	TotalOutputTok         int64                  `json:"total_output_tokens"`
+	TotalCacheHitInputTok  int64                  `json:"total_cache_hit_input_tokens"`
+	TotalCacheMissInputTok int64                  `json:"total_cache_miss_input_tokens"`
+	CacheHitRate           float64                `json:"cache_hit_rate"` // 百分比（0-100）
 }
 
 // PipelineRunSummary summarizes a manual or scheduled run of the selection & event pipeline.

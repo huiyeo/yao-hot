@@ -55,6 +55,7 @@
               <th style="padding:4px 6px;">处理步骤</th>
               <th style="padding:4px 6px;">调用次数</th>
               <th style="padding:4px 6px;">输入 / 输出 Token</th>
+              <th style="padding:4px 6px;">缓存命中率</th>
               <th style="padding:4px 6px;">花费</th>
             </tr>
           </thead>
@@ -64,6 +65,7 @@
                 <td style="padding:4px 6px;">{{.Label}}</td>
                 <td style="padding:4px 6px;">{{.Calls}}</td>
                 <td style="padding:4px 6px;">{{.InputTokens}} / {{.OutputTokens}}</td>
+                <td style="padding:4px 6px;">{{printf "%.1f%%" .CacheHitRate}}</td>
                 <td style="padding:4px 6px;">¥{{printf "%.4f" .CostCNY}}</td>
               </tr>
             {{end}}

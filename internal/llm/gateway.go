@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 	"sync"
@@ -50,10 +51,58 @@ type chatCompletionResponse struct {
 			Content string `json:"content"`
 		} `json:"message"`
 	} `json:"choices"`
-	Usage struct {
-		PromptTokens     int64 `json:"prompt_tokens"`
-		CompletionTokens int64 `json:"completion_tokens"`
-	} `json:"usage"`
+	Usage chatUsage `json:"usage"`
+}
+
+// chatUsagePromptTokensDetails 是硅基流动响应中的 prompt_tokens_details 结构，缓存命中数在 cached_tokens。
+type chatUsagePromptTokensDetails struct {
+	CachedTokens *int64 `json:"cached_tokens"`
+}
+
+// chatUsage 兼容 DeepSeek 的 prompt_cache_hit_tokens / prompt_cache_miss_tokens
+// 与硅基流动的 prompt_tokens_details.cached_tokens。指针字段用于区分「字段缺失」与「值为 0」。
+type chatUsage struct {
+	PromptTokens          int64                         `json:"prompt_tokens"`
+	CompletionTokens      int64                         `json:"completion_tokens"`
+	PromptCacheHitTokens  *int64                        `json:"prompt_cache_hit_tokens"`
+	PromptCacheMissTokens *int64                        `json:"prompt_cache_miss_tokens"`
+	PromptTokensDetails   *chatUsagePromptTokensDetails `json:"prompt_tokens_details"`
+}
+
+// resolveCacheTokenCounts 解析缓存命中与未命中的输入 token 数。返回 ok=false 表示响应缺少缓存字段，
+// 调用方按全部未命中计费。命中、未命中字段只给出一个时，用 prompt_tokens 补出另一个。
+func resolveCacheTokenCounts(u chatUsage) (hit, miss int64, ok bool) {
+	if u.PromptCacheHitTokens != nil || u.PromptCacheMissTokens != nil {
+		switch {
+		case u.PromptCacheHitTokens != nil && u.PromptCacheMissTokens != nil:
+			hit, miss = *u.PromptCacheHitTokens, *u.PromptCacheMissTokens
+		case u.PromptCacheHitTokens != nil:
+			hit = *u.PromptCacheHitTokens
+			miss = u.PromptTokens - hit
+		default:
+			miss = *u.PromptCacheMissTokens
+			hit = u.PromptTokens - miss
+		}
+		if hit < 0 {
+			hit = 0
+		}
+		if miss < 0 {
+			miss = 0
+		}
+		return hit, miss, true
+	}
+	if u.PromptTokensDetails != nil && u.PromptTokensDetails.CachedTokens != nil {
+		hit = *u.PromptTokensDetails.CachedTokens
+		miss = u.PromptTokens - hit
+		if hit < 0 {
+			hit = 0
+		}
+		if miss < 0 {
+			miss = 0
+		}
+		return hit, miss, true
+	}
+	return 0, u.PromptTokens, false
 }
 
 // PrescreenDecision represents a single validated 预筛 verdict for one 关注领域.
@@ -528,17 +577,23 @@ func (g *Gateway) invokePaidChat(
 
 	inTok := chatResp.Usage.PromptTokens
 	outTok := chatResp.Usage.CompletionTokens
-	costCNY := cfg.CalculateCostCNY(0, inTok, outTok, g.clk.Now())
+	hitTok, missTok, cacheOK := resolveCacheTokenCounts(chatResp.Usage)
+	if !cacheOK {
+		log.Printf("llm: %s 响应缺少缓存命中 token 字段，按全部未命中计费 (model=%s)", step, cfg.Model)
+	}
+	costCNY := cfg.CalculateCostCNY(hitTok, missTok, outTok, g.clk.Now())
 
 	if _, err := g.store.RecordModelUsage(ctx, domain.ModelUsageLog{
-		MaterialID:   materialID,
-		InterestID:   interestID,
-		Step:         step,
-		Attempt:      attempt,
-		Model:        cfg.Model,
-		InputTokens:  inTok,
-		OutputTokens: outTok,
-		CostCNY:      costCNY,
+		MaterialID:           materialID,
+		InterestID:           interestID,
+		Step:                 step,
+		Attempt:              attempt,
+		Model:                cfg.Model,
+		InputTokens:          inTok,
+		OutputTokens:         outTok,
+		CacheHitInputTokens:  hitTok,
+		CacheMissInputTokens: missTok,
+		CostCNY:              costCNY,
 	}, g.clk.Now()); err != nil {
 		return "", err
 	}
