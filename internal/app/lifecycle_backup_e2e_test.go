@@ -696,8 +696,8 @@ func TestLifecycle_AdminJobsPageRunLogsAndScheduledCadence(t *testing.T) {
 
 	// 1. Visitor cannot access /admin/jobs or /admin/api/jobs/*.
 	jobsGuestResp, _ := h.GetHTML(guest, "/admin/jobs")
-	if jobsGuestResp.StatusCode != http.StatusSeeOther || jobsGuestResp.Header.Get("Location") != "/admin/login" {
-		t.Fatalf("expected guest GET /admin/jobs redirect to /admin/login, got %d loc=%q", jobsGuestResp.StatusCode, jobsGuestResp.Header.Get("Location"))
+	if jobsGuestResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected guest GET /admin/jobs 404, got %d", jobsGuestResp.StatusCode)
 	}
 	for _, tc := range []struct {
 		method string
@@ -709,8 +709,8 @@ func TestLifecycle_AdminJobsPageRunLogsAndScheduledCadence(t *testing.T) {
 		{http.MethodPost, "/admin/api/jobs/r2-backup/run"},
 	} {
 		resp, _ := h.DoJSON(guest, tc.method, tc.path, nil)
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("expected guest %s %s 401, got %d", tc.method, tc.path, resp.StatusCode)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("expected guest %s %s 404, got %d", tc.method, tc.path, resp.StatusCode)
 		}
 	}
 

@@ -8,10 +8,14 @@ import (
 	"github.com/huiyeo/yao-hot/internal/app"
 )
 
+// ownerEntryTestPath 是直接调用 app.New 的测试统一使用的合法站主入口地址。
+const ownerEntryTestPath = "owner-entry-0123456789abcdef"
+
 func TestNewRejectsPlaceholderSessionSecret(t *testing.T) {
 	_, err := app.New(app.Config{
 		DBPath:        filepath.Join(t.TempDir(), "placeholder.db"),
 		AdminPassword: "owner-password",
+		OwnerPath:     ownerEntryTestPath,
 		SessionSecret: app.PlaceholderSessionSecret,
 	})
 	if err == nil {

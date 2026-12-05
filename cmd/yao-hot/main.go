@@ -31,6 +31,7 @@ func main() {
 	application, err := app.New(app.Config{
 		DBPath:                   dbPath,
 		AdminPassword:            adminPassword,
+		OwnerPath:                os.Getenv("YAO_HOT_OWNER_PATH"),
 		SessionSecret:            os.Getenv("YAO_HOT_SESSION_SECRET"),
 		CookieSecure:             os.Getenv("YAO_HOT_COOKIE_SECURE") == "true",
 		MaxResponseBody:          envInt64("YAO_HOT_MAX_RESPONSE_BYTES", 0),

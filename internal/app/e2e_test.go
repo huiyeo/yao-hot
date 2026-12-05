@@ -48,17 +48,17 @@ func TestOwnerAuthAndAccessControl(t *testing.T) {
 
 	// 1. Unauthenticated access to admin page & API must be rejected.
 	resp, body := h.GetHTML(guest, "/admin")
-	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/admin/login" {
-		t.Fatalf("expected guest GET /admin redirect to /admin/login, got %d loc=%q body=%s", resp.StatusCode, resp.Header.Get("Location"), body)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected guest GET /admin 404, got %d body=%s", resp.StatusCode, body)
 	}
 	apiResp, _ := h.DoJSON(guest, http.MethodGet, "/admin/api/interests", nil)
-	if apiResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected guest GET /admin/api/interests 401, got %d", apiResp.StatusCode)
+	if apiResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected guest GET /admin/api/interests 404, got %d", apiResp.StatusCode)
 	}
 
 	// 2. Wrong password must be rejected without setting a session cookie.
 	badForm := url.Values{"password": {"wrong-password"}}
-	badResp, err := guest.Post(h.Server.URL+"/admin/login", "application/x-www-form-urlencoded", strings.NewReader(badForm.Encode()))
+	badResp, err := guest.Post(h.Server.URL+"/"+h.OwnerPath, "application/x-www-form-urlencoded", strings.NewReader(badForm.Encode()))
 	if err != nil {
 		t.Fatalf("POST wrong login: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestOwnerAuthAndAccessControl(t *testing.T) {
 	// 3. Correct password sets HttpOnly signed cookie and grants access.
 	owner := h.NewClient()
 	goodForm := url.Values{"password": {h.AdminPassword}}
-	goodResp, err := owner.Post(h.Server.URL+"/admin/login", "application/x-www-form-urlencoded", strings.NewReader(goodForm.Encode()))
+	goodResp, err := owner.Post(h.Server.URL+"/"+h.OwnerPath, "application/x-www-form-urlencoded", strings.NewReader(goodForm.Encode()))
 	if err != nil {
 		t.Fatalf("POST valid login: %v", err)
 	}
@@ -110,8 +110,8 @@ func TestOwnerAuthAndAccessControl(t *testing.T) {
 		t.Fatalf("tampered request: %v", err)
 	}
 	tamperedResp.Body.Close()
-	if tamperedResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected tampered cookie 401, got %d", tamperedResp.StatusCode)
+	if tamperedResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected tampered cookie 404, got %d", tamperedResp.StatusCode)
 	}
 
 	// 5. Logout invalidates client session.
@@ -121,16 +121,16 @@ func TestOwnerAuthAndAccessControl(t *testing.T) {
 	}
 	logoutResp.Body.Close()
 	afterLogout, _ := h.DoJSON(owner, http.MethodGet, "/admin/api/interests", nil)
-	if afterLogout.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 after logout, got %d", afterLogout.StatusCode)
+	if afterLogout.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 after logout, got %d", afterLogout.StatusCode)
 	}
 
 	// 6. Session expires deterministically when FakeClock advances past TTL.
 	owner2 := h.LoginAsOwner()
 	h.Clock.Advance(8 * 24 * time.Hour)
 	expiredResp, _ := h.DoJSON(owner2, http.MethodGet, "/admin/api/interests", nil)
-	if expiredResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected expired session 401, got %d", expiredResp.StatusCode)
+	if expiredResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected expired session 404, got %d", expiredResp.StatusCode)
 	}
 }
 

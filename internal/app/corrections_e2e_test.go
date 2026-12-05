@@ -20,8 +20,8 @@ func TestManualSelectionCorrectionImmediateRenderAndGuestAccessDenied(t *testing
 	guest := h.NewClient()
 	owner := h.LoginAsOwner()
 
-	// 1. Unauthenticated 访客 must be denied access to all manual correction/unlock endpoints (401)
-	// and redirected to /admin/login for /admin/diagnostics.
+	// 1. Unauthenticated 访客 must see the same 404 as a missing address on all
+	// manual correction/unlock endpoints and on /admin/diagnostics.
 	protectedAPIs := []struct {
 		method string
 		path   string
@@ -37,13 +37,13 @@ func TestManualSelectionCorrectionImmediateRenderAndGuestAccessDenied(t *testing
 	}
 	for _, ep := range protectedAPIs {
 		resp, _ := h.DoJSON(guest, ep.method, ep.path, ep.body)
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("guest %s %s expected 401, got %d", ep.method, ep.path, resp.StatusCode)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("guest %s %s expected 404, got %d", ep.method, ep.path, resp.StatusCode)
 		}
 	}
 	diagGuestResp, _ := h.GetHTML(guest, "/admin/diagnostics")
-	if diagGuestResp.StatusCode != http.StatusSeeOther || diagGuestResp.Header.Get("Location") != "/admin/login" {
-		t.Fatalf("guest GET /admin/diagnostics expected 303 -> /admin/login, got %d %q", diagGuestResp.StatusCode, diagGuestResp.Header.Get("Location"))
+	if diagGuestResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("guest GET /admin/diagnostics expected 404, got %d", diagGuestResp.StatusCode)
 	}
 
 	// 2. Create public AI 关注领域 (tier 3 threshold 76) and collect two raw 资料 without running LLM writing.

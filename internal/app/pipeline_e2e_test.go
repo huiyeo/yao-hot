@@ -26,13 +26,13 @@ func TestModelConfigAndBudgetPanel(t *testing.T) {
 	// 1. Visitor cannot access model config, budget, or diagnostics endpoints/pages.
 	for _, path := range []string{"/admin/api/models", "/admin/api/budget", "/admin/api/diagnostics"} {
 		resp, _ := h.DoJSON(guest, http.MethodGet, path, nil)
-		if resp.StatusCode != http.StatusUnauthorized {
-			t.Fatalf("expected guest GET %s 401, got %d", path, resp.StatusCode)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("expected guest GET %s 404, got %d", path, resp.StatusCode)
 		}
 	}
 	diagGuestResp, _ := h.GetHTML(guest, "/admin/diagnostics")
-	if diagGuestResp.StatusCode != http.StatusSeeOther || diagGuestResp.Header.Get("Location") != "/admin/login" {
-		t.Fatalf("expected guest GET /admin/diagnostics redirect to /admin/login, got %d loc=%q", diagGuestResp.StatusCode, diagGuestResp.Header.Get("Location"))
+	if diagGuestResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected guest GET /admin/diagnostics 404, got %d", diagGuestResp.StatusCode)
 	}
 
 	// 2. Default budget is ¥20.00 in current Asia/Shanghai month (2026-12), not tripped.

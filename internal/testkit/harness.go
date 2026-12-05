@@ -66,6 +66,7 @@ type Harness struct {
 	T             *testing.T
 	DBPath        string
 	AdminPassword string
+	OwnerPath     string
 	Clock         *clock.FakeClock
 	App           *app.App
 	Server        *httptest.Server
@@ -91,6 +92,7 @@ func NewHarness(t *testing.T, opts ...HarnessOption) *Harness {
 		T:             t,
 		DBPath:        filepath.Join(t.TempDir(), "yao-hot.db"),
 		AdminPassword: "secret-owner-password",
+		OwnerPath:     "owner-entry-0123456789abcdef",
 		Clock:         clock.NewFake(time.Date(2026, 12, 2, 8, 0, 0, 0, clock.ShanghaiLocation)),
 		extRoutes:     make(map[string]http.HandlerFunc),
 	}
@@ -155,6 +157,7 @@ func (h *Harness) startApp() {
 	application, err := app.New(app.Config{
 		DBPath:              h.DBPath,
 		AdminPassword:       h.AdminPassword,
+		OwnerPath:           h.OwnerPath,
 		SessionSecret:       "test-session-secret-fixed-32bytes",
 		MaxResponseBody:     h.maxResponseBody,
 		MaxFetchConcurrency: h.maxFetchConcurrency,
@@ -267,14 +270,15 @@ func (h *Harness) NewClient() *http.Client {
 	}
 }
 
-// LoginAsOwner logs in using the configured owner password and returns an authenticated client.
+// LoginAsOwner logs in through the owner entry path using the configured owner password
+// and returns an authenticated client.
 func (h *Harness) LoginAsOwner() *http.Client {
 	h.T.Helper()
 	client := h.NewClient()
 	form := url.Values{"password": {h.AdminPassword}}
-	resp, err := client.Post(h.Server.URL+"/admin/login", "application/x-www-form-urlencoded", strings.NewReader(form.Encode()))
+	resp, err := client.Post(h.Server.URL+"/"+h.OwnerPath, "application/x-www-form-urlencoded", strings.NewReader(form.Encode()))
 	if err != nil {
-		h.T.Fatalf("POST /admin/login: %v", err)
+		h.T.Fatalf("POST /%s: %v", h.OwnerPath, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusSeeOther && resp.StatusCode != http.StatusOK {
