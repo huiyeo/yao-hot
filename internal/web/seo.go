@@ -145,6 +145,63 @@ func trimMetaDescription(raw string) string {
 	return cleaned
 }
 
+// rssMenuItem 是一条「订阅」菜单项：名称 + 绝对订阅地址；Private 为 true 的条目只对站主可见。
+type rssMenuItem struct {
+	Name    string
+	URL     string
+	Private bool
+}
+
+// buildRSSMenuData 组装页头「订阅」下拉菜单：访客只见公开日报与公开领域 RSS，
+// 站主额外看到私密 RSS 与本月预算用量。
+func (s *Server) buildRSSMenuData(r *http.Request, isOwner bool) ([]rssMenuItem, string, error) {
+	base := s.requestBaseURL(r)
+	now := s.clk.Now()
+	items := []rssMenuItem{{Name: "每日日报 RSS", URL: base + "/digest/rss.xml"}}
+	if isOwner {
+		if tok, err := s.store.GetOwnerDigestRSSToken(r.Context()); err != nil {
+			return nil, "", fmt.Errorf("load owner digest rss token: %w", err)
+		} else {
+			items = append(items, rssMenuItem{Name: "私密全量日报 RSS", URL: base + "/digest/rss.xml?token=" + tok, Private: true})
+		}
+	}
+	interests, err := s.store.ListInterests(r.Context(), !isOwner)
+	if err != nil {
+		return nil, "", fmt.Errorf("list interests: %w", err)
+	}
+	for _, it := range interests {
+		label := it.Name + " 专栏 RSS"
+		url := base + "/interests/" + it.Slug + "/rss.xml"
+		if isOwner && it.Visibility != "public" {
+			withTokens, err := s.store.ListInterestsWithRSSTokens(r.Context())
+			if err != nil {
+				return nil, "", fmt.Errorf("list interests with rss tokens: %w", err)
+			}
+			for _, wit := range withTokens {
+				if wit.Interest.ID == it.ID {
+					url = base + privateInterestRSSPath(it.Slug, wit.RSSToken)
+					label = it.Name + " 专栏私密 RSS"
+					break
+				}
+			}
+		}
+		items = append(items, rssMenuItem{Name: label, URL: url, Private: isOwner && it.Visibility != "public"})
+	}
+	budgetText := ""
+	if isOwner {
+		status, err := s.store.GetBudgetStatus(r.Context(), now)
+		if err != nil {
+			return nil, "", fmt.Errorf("load budget status: %w", err)
+		}
+		if status.MonthlyLimitCNY > 0 {
+			budgetText = fmt.Sprintf("本月模型调用费用 ¥%.2f / 上限 ¥%.2f", status.SpentCNY, status.MonthlyLimitCNY)
+		} else {
+			budgetText = fmt.Sprintf("本月模型调用费用 ¥%.2f（未设预算上限）", status.SpentCNY)
+		}
+	}
+	return items, budgetText, nil
+}
+
 // renderPage enriches template data with canonical URL, meta description, fixed site OG image,
 // and Open Graph / Twitter Card metadata before rendering.
 func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, status int, page string, data map[string]any) {
@@ -168,5 +225,14 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, status int, 
 		data["OGType"] = "website"
 	}
 	data["OGImageURL"] = base + "/static/og-card.svg"
+	menu, budgetText, err := s.buildRSSMenuData(r, s.auth.IsOwnerRequest(r))
+	if err != nil {
+		http.Error(w, "load subscribe menu failed", http.StatusInternalServerError)
+		return
+	}
+	data["RSSMenu"] = menu
+	if budgetText != "" {
+		data["BudgetUsage"] = budgetText
+	}
 	s.tmpl.render(w, status, page, data)
 }
