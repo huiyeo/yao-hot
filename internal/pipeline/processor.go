@@ -189,9 +189,9 @@ func (p *Processor) ProcessPending(ctx context.Context) (domain.PipelineRunSumma
 		return summary, err
 	}
 
+	// 熔断只暂停付费步骤：标记 FreeModel 的步骤仍需继续执行，付费步骤会在 invokePaidChat 处返回 ErrBudgetTripped。
 	if budget.Tripped {
 		summary.BudgetTripped = true
-		return summary, nil
 	}
 
 	var afterID int64

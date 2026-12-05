@@ -41,34 +41,58 @@ type chatMessage struct {
 }
 
 type chatCompletionRequest struct {
-	Model           string            `json:"model"`
-	Messages        []chatMessage     `json:"messages"`
-	Temperature     float64           `json:"temperature"`
-	ResponseFormat  map[string]string `json:"response_format,omitempty"`
-	MaxTokens       int               `json:"max_tokens,omitempty"`
-	Thinking        *chatThinking     `json:"thinking,omitempty"`
-	ReasoningEffort string            `json:"reasoning_effort,omitempty"`
+	Model               string            `json:"model"`
+	Messages            []chatMessage     `json:"messages"`
+	Temperature         float64           `json:"temperature"`
+	ResponseFormat      map[string]string `json:"response_format,omitempty"`
+	MaxTokens           int               `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int               `json:"max_completion_tokens,omitempty"`
+	Thinking            *chatThinking     `json:"thinking,omitempty"`
+	ReasoningEffort     string            `json:"reasoning_effort,omitempty"`
 }
 
-// chatThinking 是 DeepSeek 思考模式开关，关闭时序列化为 {"type":"disabled"}。
+// chatThinking 是思考模式开关，关闭时序列化为 {"type":"disabled"}。
 type chatThinking struct {
 	Type string `json:"type"`
 }
 
 const defaultMaxTokens = 8192
 
+// groqMaxCompletionTokens 是 Groq 端点使用的生成上限。Groq 已弃用 max_tokens，且免费档 TPM 只有 8000，
+// 输出预算必须显著小于该值。
+const groqMaxCompletionTokens = 3000
+
 // isDeepSeekEndpoint 判断 base URL 是否指向 DeepSeek 官方端点，只有它接受 thinking / reasoning_effort。
-func isDeepSeekEndpoint(baseURL string) bool {
+// endpointHost 提取 base URL 的小写主机名；无法解析时返回空字符串。
+func endpointHost(baseURL string) string {
 	u, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil {
-		return false
+		return ""
 	}
-	host := strings.ToLower(u.Hostname())
+	return strings.ToLower(u.Hostname())
+}
+
+func isDeepSeekEndpoint(baseURL string) bool {
+	host := endpointHost(baseURL)
 	return host == "api.deepseek.com" || strings.HasSuffix(host, ".deepseek.com")
 }
 
-// buildChatRequest 按步骤配置构造请求体。thinking / reasoning_effort 只在 DeepSeek 官方端点发送，
-// 其它兼容端点省略，避免被当作未知参数拒绝。max_tokens 为通用参数，恒定设置以避免 JSON 输出被截断。
+// isZhipuEndpoint 判断 base URL 是否指向智谱开放平台。智谱对话接口的 response_format 只对 GLM-5.3
+// 及以上系列声明支持，GLM-4.7 系列默认开启思考，因此这里需要按端点区别处理。
+func isZhipuEndpoint(baseURL string) bool {
+	return endpointHost(baseURL) == "open.bigmodel.cn"
+}
+
+// isGroqEndpoint 判断 base URL 是否指向 Groq。Groq 已弃用 max_tokens，改用 max_completion_tokens。
+func isGroqEndpoint(baseURL string) bool {
+	return endpointHost(baseURL) == "api.groq.com"
+}
+
+// buildChatRequest 按步骤配置构造请求体。不同供应商对字段的支持不一致：
+//   - Groq：用 max_completion_tokens，不发 max_tokens；
+//   - 智谱：省略 response_format，按 ThinkingEnabled 决定是否发送 thinking；
+//   - DeepSeek：thinking / reasoning_effort 只在 DeepSeek 官方端点发送；
+//   - 其它兼容端点保持 response_format 与 max_tokens，不发 thinking。
 func buildChatRequest(cfg domain.ModelStepConfig, messages []chatMessage, temperature float64) chatCompletionRequest {
 	req := chatCompletionRequest{
 		Model:          cfg.Model,
@@ -76,6 +100,18 @@ func buildChatRequest(cfg domain.ModelStepConfig, messages []chatMessage, temper
 		Temperature:    temperature,
 		ResponseFormat: map[string]string{"type": "json_object"},
 		MaxTokens:      defaultMaxTokens,
+	}
+	switch {
+	case isGroqEndpoint(cfg.BaseURL):
+		req.MaxTokens = 0
+		req.MaxCompletionTokens = groqMaxCompletionTokens
+		return req
+	case isZhipuEndpoint(cfg.BaseURL):
+		req.ResponseFormat = nil
+		if !cfg.ThinkingEnabled {
+			req.Thinking = &chatThinking{Type: "disabled"}
+		}
+		return req
 	}
 	if !isDeepSeekEndpoint(cfg.BaseURL) {
 		return req
@@ -604,7 +640,7 @@ func (g *Gateway) invokePaidChat(
 	if err != nil {
 		return "", err
 	}
-	if budget.Tripped {
+	if budget.Tripped && !cfg.FreeModel {
 		return "", ErrBudgetTripped
 	}
 
