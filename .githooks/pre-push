@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# 推送前跑本地检查，检查不通过即拒绝推送。
+# 需先执行一次：git config core.hooksPath .githooks
+# 紧急绕过：git push --no-verify
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exec script/check.sh
