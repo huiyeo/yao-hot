@@ -18,6 +18,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "preview" {
+		if err := runPreview(os.Args[2:]); err != nil {
+			log.Fatalf("preview: %v", err)
+		}
+		return
+	}
 	addr := envOr("YAO_HOT_ADDR", ":8080")
 	dbPath := envOr("YAO_HOT_DB_PATH", "data/yao-hot.db")
 	adminPassword := os.Getenv("YAO_HOT_ADMIN_PASSWORD")
