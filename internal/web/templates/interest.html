@@ -4,7 +4,10 @@
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
       <div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h1 style="margin:0;font-size:22px;">{{.Interest.Name}}</h1>
+          <h1 style="margin:0;font-size:22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="interest-chip" style="background-color:{{if .Interest.Color}}{{.Interest.Color}}{{else}}var(--accent){{end}}"></span>
+            <span style="color:var(--ink);">{{.Interest.Name}}</span>
+          </h1>
           <span class="badge badge-accent">{{.Interest.SelectionMode.Label}}</span>
           {{if eq .Interest.SelectionMode "heat_driven"}}
             <span class="badge mono">48h ≥ {{.Interest.HeatMinSources}} 家独立信源</span>

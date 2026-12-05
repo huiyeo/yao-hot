@@ -187,6 +187,7 @@
                 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
                   <strong>{{.Name}} <span class="muted mono">/{{.Slug}}</span></strong>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                    <span class="interest-chip" style="background-color:{{.Color}}"></span>
                     <span class="badge {{if eq .Visibility "public"}}badge-public{{else}}badge-private{{end}}">{{.Visibility.Label}}</span>
                     <span class="badge badge-accent">{{.SelectionMode.Label}}</span>
                     {{if not .Enabled}}<span class="badge">已停用</span>{{end}}
@@ -210,6 +211,19 @@
                   <form id="interest-form-{{.ID}}" onsubmit="updateInterest(event, {{.ID}})">
                     <div class="field"><label>名称</label><input class="input" name="name" required value="{{.Name}}" /></div>
                     <div class="field"><label>路径标识</label><input class="input" name="slug" required value="{{.Slug}}" /></div>
+                    <div class="field">
+                      <label>标识色</label>
+                      <select class="select" name="color">
+                        <option value="#2563eb" {{if eq .Color "#2563eb"}}selected{{end}}>蓝</option>
+                        <option value="#7c3aed" {{if eq .Color "#7c3aed"}}selected{{end}}>紫</option>
+                        <option value="#d97706" {{if eq .Color "#d97706"}}selected{{end}}>琥珀</option>
+                        <option value="#dc2626" {{if eq .Color "#dc2626"}}selected{{end}}>红</option>
+                        <option value="#0891b2" {{if eq .Color "#0891b2"}}selected{{end}}>青</option>
+                        <option value="#059669" {{if eq .Color "#059669"}}selected{{end}}>绿</option>
+                        <option value="#db2777" {{if eq .Color "#db2777"}}selected{{end}}>玫红</option>
+                        <option value="#4f46e5" {{if eq .Color "#4f46e5"}}selected{{end}}>靛蓝</option>
+                      </select>
+                    </div>
                     <div class="field">
                       <label>可见性</label>
                       <select class="select" name="visibility">
@@ -252,6 +266,20 @@
           <strong style="display:block;margin-bottom:10px;font-size:14px;">新建关注领域</strong>
           <div class="field"><label>名称</label><input class="input" name="name" required placeholder="如：AI" /></div>
           <div class="field"><label>路径标识</label><input class="input" name="slug" required placeholder="如：ai" /></div>
+          <div class="field">
+            <label>标识色（未选择时自动取未使用的颜色）</label>
+            <select class="select" name="color">
+              <option value="">自动分配</option>
+              <option value="#2563eb">蓝</option>
+              <option value="#7c3aed">紫</option>
+              <option value="#d97706">琥珀</option>
+              <option value="#dc2626">红</option>
+              <option value="#0891b2">青</option>
+              <option value="#059669">绿</option>
+              <option value="#db2777">玫红</option>
+              <option value="#4f46e5">靛蓝</option>
+            </select>
+          </div>
           <div class="field">
             <label>可见性（默认私密）</label>
             <select class="select" name="visibility">
@@ -505,6 +533,7 @@
     return {
       name: String(fd.get('name') || '').trim(),
       slug: String(fd.get('slug') || '').trim(),
+      color: String(fd.get('color') || ''),
       visibility: String(fd.get('visibility') || 'private'),
       selection_mode: String(fd.get('selection_mode') || 'per_item'),
       selection_prompt: String(fd.get('selection_prompt') || '').trim(),

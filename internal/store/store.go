@@ -17,6 +17,8 @@ var (
 	ErrNotFound         = errors.New("record not found")
 	ErrConflict         = errors.New("record already exists")
 	ErrInvalidOperation = errors.New("invalid operation")
+	// ErrInterestColorsExhausted 表示八种标识色都已被现有关注领域占用。
+	ErrInterestColorsExhausted = errors.New("all interest colors are in use")
 )
 
 // Store manages the single SQLite WAL database for yao-hot.

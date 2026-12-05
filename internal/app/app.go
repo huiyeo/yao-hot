@@ -22,6 +22,7 @@ import (
 type Config struct {
 	DBPath                   string
 	AdminPassword            string
+	OwnerPath                string
 	SessionSecret            string
 	CookieSecure             bool
 	MaxResponseBody          int64
@@ -54,6 +55,9 @@ type App struct {
 
 // New initializes the application, opens SQLite in WAL mode, and runs migrations.
 func New(cfg Config) (*App, error) {
+	if err := web.ValidateOwnerPath(cfg.OwnerPath); err != nil {
+		return nil, err
+	}
 	if cfg.DBPath == "" {
 		return nil, errors.New("DBPath is required")
 	}
@@ -100,6 +104,7 @@ func New(cfg Config) (*App, error) {
 	})
 	webServer, err := web.NewServer(st, authMgr, collector, proc, gateway, maint, cfg.Clock, web.ServerOptions{
 		PublicBaseURL: cfg.PublicBaseURL,
+		OwnerPath:     cfg.OwnerPath,
 		RateLimits: web.RateLimitConfig{
 			PublicPerMin:    cfg.RateLimitPublicPerMin,
 			SearchPerMin:    cfg.RateLimitSearchPerMin,

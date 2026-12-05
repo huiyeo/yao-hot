@@ -32,6 +32,7 @@ func defaultInterestsSpec() []domain.Interest {
 		{
 			Name:          "AI",
 			Slug:          "ai",
+			Color:         domain.InterestColorBlue,
 			Visibility:    domain.VisibilityPrivate,
 			SelectionMode: domain.SelectionModePerItem,
 			SelectionPrompt: `【AI 关注领域精选标准】
@@ -54,6 +55,7 @@ func defaultInterestsSpec() []domain.Interest {
 		{
 			Name:          "财经",
 			Slug:          "finance",
+			Color:         domain.InterestColorViolet,
 			Visibility:    domain.VisibilityPrivate,
 			SelectionMode: domain.SelectionModePerItem,
 			SelectionPrompt: `【财经关注领域精选标准】
@@ -76,6 +78,7 @@ func defaultInterestsSpec() []domain.Interest {
 		{
 			Name:          "国际新闻",
 			Slug:          "world",
+			Color:         domain.InterestColorAmber,
 			Visibility:    domain.VisibilityPrivate,
 			SelectionMode: domain.SelectionModeHeatDriven,
 			SelectionPrompt: `【国际新闻关注领域精选标准】
@@ -97,6 +100,7 @@ func defaultInterestsSpec() []domain.Interest {
 		{
 			Name:          "中国新闻",
 			Slug:          "china",
+			Color:         domain.InterestColorRed,
 			Visibility:    domain.VisibilityPrivate,
 			SelectionMode: domain.SelectionModeHeatDriven,
 			SelectionPrompt: `【中国新闻关注领域精选标准】
@@ -237,10 +241,10 @@ func (s *Store) EnsureDefaultSeed(ctx context.Context, now time.Time) (bool, err
 		}
 		res, err := tx.ExecContext(ctx, `
 INSERT INTO interests (
-	name, slug, visibility, selection_mode, selection_prompt,
+	name, slug, color, visibility, selection_mode, selection_prompt,
 	threshold_tier1, threshold_tier2, threshold_tier3, heat_min_sources, enabled, rss_token, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			it.Name, it.Slug, string(it.Visibility), string(it.SelectionMode), it.SelectionPrompt,
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			it.Name, it.Slug, it.Color, string(it.Visibility), string(it.SelectionMode), it.SelectionPrompt,
 			it.ThresholdTier1, it.ThresholdTier2, it.ThresholdTier3, it.HeatMinSources, boolToInt(it.Enabled), rssToken, ts, ts,
 		)
 		if err != nil {

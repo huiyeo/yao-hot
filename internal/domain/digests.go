@@ -37,6 +37,7 @@ type DailyDigestItem struct {
 	InterestID         int64      `json:"interest_id"`
 	InterestName       string     `json:"interest_name"`
 	InterestSlug       string     `json:"interest_slug"`
+	InterestColor      string     `json:"interest_color"`
 	InterestVisibility Visibility `json:"interest_visibility"`
 	EventID            int64      `json:"event_id,omitempty"`
 	EventTitle         string     `json:"event_title,omitempty"`
@@ -70,6 +71,7 @@ type DailyDigestColumn struct {
 	InterestID         int64             `json:"interest_id"`
 	InterestName       string            `json:"interest_name"`
 	InterestSlug       string            `json:"interest_slug"`
+	InterestColor      string            `json:"interest_color"`
 	InterestVisibility Visibility        `json:"interest_visibility"`
 	Items              []DailyDigestItem `json:"items"`
 }

@@ -29,7 +29,9 @@
                 <span class="badge">{{.SourceName}}</span>
                 <span class="badge">{{.SourceTier.Label}}</span>
                 {{range .Interests}}
-                  <a class="badge {{if eq .Visibility "public"}}badge-public{{else}}badge-private{{end}}" href="/interests/{{.Slug}}">{{.Name}}</a>
+                  <a class="badge {{if eq .Visibility "public"}}badge-public{{else}}badge-private{{end}}" href="/interests/{{.Slug}}">
+                    <span class="color-dot" style="background-color:{{if .Color}}{{.Color}}{{else}}var(--accent){{end}}"></span>{{.Name}}
+                  </a>
                 {{end}}
                 {{if gt .EventID 0}}
                   <a class="badge badge-accent" href="/events/{{.EventID}}">事件：{{.EventTitle}}</a>

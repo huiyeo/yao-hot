@@ -47,6 +47,7 @@ sudo nano /etc/yao-hot/yao-hot.env
 必填项：
 
 - `YAO_HOT_ADMIN_PASSWORD`：站主登录密码
+- `YAO_HOT_OWNER_PATH`：站主入口地址。登录页只出现在 `https://hot.524070.xyz/<该值>`，访客访问 `/admin` 等后台网址一律得到 404。只允许小写字母、数字与连字符，长度不少于 16 位（如 `openssl rand -hex 12` 的输出）。这个值要自行保存，不要写进任何公开渠道。
 - `YAO_HOT_SESSION_SECRET`：使用 `openssl rand -hex 32` 生成。模板里的 `replace-with-openssl-rand-hex-32` 会让服务在启动时直接报错；留空则每次启动随机生成，重启后站主会话失效。
 - `YAO_HOT_PUBLIC_BASE_URL=https://hot.524070.xyz`
 - `YAO_HOT_COOKIE_SECURE=true`
@@ -90,7 +91,7 @@ sudo /opt/yao-hot/update.sh
    - **财经**（`finance`，逐条评分，门槛 60 / 65 / 76，默认私密）
    - **国际新闻**（`world`，热度驱动，48h ≥ 3 独立信源，门槛 55 / 60 / 68，默认私密）
    - **中国新闻**（`china`，热度驱动，48h ≥ 3 独立信源，门槛 55 / 60 / 68，覆盖官方口径 + 海外视角，默认私密）
-2. 访问 `https://hot.524070.xyz/admin/login`，用站主密码登录。
+2. 访问 `https://hot.524070.xyz/<YAO_HOT_OWNER_PATH 的值>`，用站主密码登录。
 3. 在后台「模型与预算」中配置各步骤模型，并核对月度预算上限（默认 `¥20`）。各服务商的 Base URL、模型名、思考模式与价目见第 4 节「模型网关配置」。
 4. 在后台「信源管理」中逐一点击「试抓」验证各初始种子信源的连通性与解析结果，按需启停或增删。
 5. 确认内容质量满意后，再在「关注领域」中将希望对外公开的领域可见性从「私密」切换为「公开」。
@@ -173,6 +174,8 @@ sudo VERSION=v1.0.1 /opt/yao-hot/update.sh
 ```bash
 sudo VERSION=v1.0.0 /opt/yao-hot/update.sh
 ```
+
+从 `/admin/login` 作为入口的版本升级到使用站主入口的版本之前，先在 `/etc/yao-hot/yao-hot.env` 里加入 `YAO_HOT_OWNER_PATH`。缺少这个变量时新版本启动即报错退出，`update.sh` 会在健康探测失败后回退到上一个版本。
 
 当前正在运行的镜像记录在两处：`/opt/yao-hot/.env` 里的 `YAO_HOT_IMAGE`，以及 `/var/lib/yao-hot/deployed-image`。后者记录的是 `repo@sha256:...` 形式的镜像 digest，而不是 tag，因为 `:latest` 之类的 tag 会被重新构建覆盖，记 tag 无法把钱退到与当前不同的构建。脚本在拉取、启动或健康探测任一步失败时都会按记录回退，回退前先拉取该镜像，回退完成后同样探测健康并打印结果。
 

@@ -173,10 +173,10 @@ func TestRSSPublicAndPrivateWithTokenRotationE2E(t *testing.T) {
 		t.Fatalf("private content leaked in public digest RSS:\n%s", raw)
 	}
 
-	// 4. Fetch private RSS tokens from admin API (unauthenticated must get 401).
+	// 4. Fetch private RSS tokens from admin API (unauthenticated must get 404).
 	unauthResp, _ := h.DoJSON(guest, http.MethodGet, "/admin/api/rss/tokens", nil)
-	if unauthResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected 401 for guest on /admin/api/rss/tokens, got %d", unauthResp.StatusCode)
+	if unauthResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 for guest on /admin/api/rss/tokens, got %d", unauthResp.StatusCode)
 	}
 
 	tokResp, tokBody := h.DoJSON(owner, http.MethodGet, "/admin/api/rss/tokens", nil)

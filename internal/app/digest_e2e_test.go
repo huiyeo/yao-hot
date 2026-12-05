@@ -500,8 +500,8 @@ func TestDailyDigestEmptyPublicNoticeArchiveAndManualRegenerate(t *testing.T) {
 
 	// Guest must be rejected from admin manual digest generation API.
 	unauthResp, _ := h.DoJSON(guest, http.MethodPost, "/admin/api/digests/generate", map[string]any{"date": "2026-12-03"})
-	if unauthResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("guest POST /admin/api/digests/generate expected 401, got %d", unauthResp.StatusCode)
+	if unauthResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("guest POST /admin/api/digests/generate expected 404, got %d", unauthResp.StatusCode)
 	}
 
 	pubID := mustCreateInterest(t, h, owner, map[string]any{
@@ -642,8 +642,8 @@ func TestDigest_GuestFallbackWhenWinningInterestFlipsPrivate(t *testing.T) {
 	if !strings.Contains(htmlBefore, "公开领域A") || !strings.Contains(htmlBefore, "Shared Breakthrough Event Report") {
 		t.Fatalf("expected item under 公开领域A before flip, got:\n%s", htmlBefore)
 	}
-	if strings.Contains(htmlBefore, "公开领域B") {
-		t.Fatalf("did not expect 公开领域B column before flip")
+	if strings.Contains(htmlBefore, "公开领域B</a>") {
+		t.Fatalf("did not expect 公开领域B digest column before flip")
 	}
 
 	// Flip interest A to private WITHOUT regenerating the digest.

@@ -13,3 +13,11 @@
 ## Consequences
 
 实现界面时不需要引入 React、Framer Motion 或任何前端构建链，不增加服务端内存开销，也不影响公开页 60 秒内存缓存与基础 SEO；所有动效须统一遵守 `@media (prefers-reduced-motion: reduce)` 无障碍降级。当关注领域扩展到超过 6 个时，主页并行专栏需要配合分组或折叠策略控制首屏纵向长度。原始四方案对比与动效验证原型作为一手参考保存在 `prototype/ui-exploration` 分支，不合入主分支。
+
+## 例外
+
+三处组件采用例外过渡实现，其余仍严格限定在合成层属性内：
+
+1. 卡片内「入选理由与原文信息」手风琴与「展开事件进展」采用 `grid-template-rows: 0fr → 1fr` 实现高度展开，因为需要自适应任意内容高度；容器自身不再叠加 opacity 或 transform，避免布局抖动。
+2. 页头展开式搜索框与页头分段标签滑动指示器采用 `width`/`transform` 过渡；搜索框展开仍只过渡这一个几何属性，并保留 `overflow: hidden`裁切，进入曲线使用先快后慢的 `cubic-bezier(0.16, 1, 0.3, 1)`。
+3. 这两类例外的时长与曲线仍与五条原则一致：手风琴约 240ms、搜索框约 240ms、指示器约 200ms，均使用零回弹曲线，受 `prefers-reduced-motion` 约束。

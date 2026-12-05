@@ -6,7 +6,7 @@
     {{if .Error}}
       <div class="alert-err">{{.Error}}</div>
     {{end}}
-    <form method="post" action="/admin/login">
+    <form method="post" action="{{.LoginAction}}">
       <div class="field">
         <label for="password">站主密码</label>
         <input id="password" class="input" type="password" name="password" required autofocus />

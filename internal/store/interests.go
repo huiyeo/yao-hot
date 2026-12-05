@@ -23,6 +23,13 @@ func (s *Store) CreateInterest(ctx context.Context, in domain.Interest, now time
 	if in.HeatMinSources <= 0 {
 		in.HeatMinSources = domain.DefaultHeatMinSources
 	}
+	if in.Color == "" {
+		color, err := s.FirstUnusedInterestColor(ctx)
+		if err != nil {
+			return domain.Interest{}, err
+		}
+		in.Color = color
+	}
 	ts := now.In(clock.ShanghaiLocation).Format(time.RFC3339Nano)
 	enabledInt := boolToInt(in.Enabled)
 	rssToken, err := generateRSSToken()
@@ -32,10 +39,10 @@ func (s *Store) CreateInterest(ctx context.Context, in domain.Interest, now time
 
 	res, err := s.db.ExecContext(ctx, `
 INSERT INTO interests (
-	name, slug, visibility, selection_mode, selection_prompt,
+	name, slug, color, visibility, selection_mode, selection_prompt,
 	threshold_tier1, threshold_tier2, threshold_tier3, heat_min_sources, enabled, rss_token, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.Name, in.Slug, string(in.Visibility), string(in.SelectionMode), in.SelectionPrompt,
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.Name, in.Slug, in.Color, string(in.Visibility), string(in.SelectionMode), in.SelectionPrompt,
 		in.ThresholdTier1, in.ThresholdTier2, in.ThresholdTier3, in.HeatMinSources, enabledInt, rssToken, ts, ts,
 	)
 	if err != nil {
@@ -55,7 +62,7 @@ INSERT INTO interests (
 }
 
 const interestSelectColumns = `
-i.id, i.name, i.slug, i.visibility, i.selection_mode, i.selection_prompt,
+i.id, i.name, i.slug, i.color, i.visibility, i.selection_mode, i.selection_prompt,
 i.threshold_tier1, i.threshold_tier2, i.threshold_tier3, i.heat_min_sources, i.enabled, i.created_at, i.updated_at`
 
 // ListInterests returns all 关注领域 (when onlyPublicEnabled is false) or only enabled public ones.
@@ -94,13 +101,16 @@ func (s *Store) UpdateInterest(ctx context.Context, in domain.Interest, now time
 	if in.HeatMinSources <= 0 {
 		in.HeatMinSources = domain.DefaultHeatMinSources
 	}
+	if in.Color == "" {
+		in.Color = prev.Color
+	}
 	ts := now.In(clock.ShanghaiLocation).Format(time.RFC3339Nano)
 	res, err := s.db.ExecContext(ctx, `
 UPDATE interests
-SET name = ?, slug = ?, visibility = ?, selection_mode = ?, selection_prompt = ?,
+SET name = ?, slug = ?, color = ?, visibility = ?, selection_mode = ?, selection_prompt = ?,
     threshold_tier1 = ?, threshold_tier2 = ?, threshold_tier3 = ?, heat_min_sources = ?, enabled = ?, updated_at = ?
 WHERE id = ?`,
-		in.Name, in.Slug, string(in.Visibility), string(in.SelectionMode), in.SelectionPrompt,
+		in.Name, in.Slug, in.Color, string(in.Visibility), string(in.SelectionMode), in.SelectionPrompt,
 		in.ThresholdTier1, in.ThresholdTier2, in.ThresholdTier3, in.HeatMinSources, boolToInt(in.Enabled), ts, in.ID,
 	)
 	if err != nil {
@@ -185,6 +195,24 @@ WHERE i.slug = ?`
 	return item, err
 }
 
+// FirstUnusedInterestColor 按调色板顺序返回第一个未被现有关注领域使用的标识色；
+// 八色全部被占用时返回错误，由站主在新建表单里自行选择。
+func (s *Store) FirstUnusedInterestColor(ctx context.Context) (string, error) {
+	interests, err := s.ListInterests(ctx, false)
+	if err != nil {
+		return "", fmt.Errorf("list interests for color allocation: %w", err)
+	}
+	used := make(map[string]bool, len(interests))
+	for _, item := range interests {
+		used[item.Color] = true
+	}
+	color := domain.FirstUnusedInterestColor(used)
+	if color == "" {
+		return "", ErrInterestColorsExhausted
+	}
+	return color, nil
+}
+
 // DeleteInterest removes a 关注领域 by ID.
 func (s *Store) DeleteInterest(ctx context.Context, id int64) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM interests WHERE id = ?`, id)
@@ -217,7 +245,7 @@ func scanInterest(row scannable) (domain.Interest, error) {
 		updatedText string
 	)
 	if err := row.Scan(
-		&it.ID, &it.Name, &it.Slug, &vis, &mode, &it.SelectionPrompt,
+		&it.ID, &it.Name, &it.Slug, &it.Color, &vis, &mode, &it.SelectionPrompt,
 		&it.ThresholdTier1, &it.ThresholdTier2, &it.ThresholdTier3, &it.HeatMinSources,
 		&enabledInt, &createdText, &updatedText,
 	); err != nil {

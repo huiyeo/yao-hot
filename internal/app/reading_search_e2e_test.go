@@ -604,7 +604,7 @@ func TestThemeToggleLocalStorageAndNoFlash(t *testing.T) {
 	h := testkit.NewHarness(t)
 	guest := h.NewClient()
 
-	for _, path := range []string{"/", "/materials", "/search", "/admin/login"} {
+	for _, path := range []string{"/", "/materials", "/search", "/" + h.OwnerPath} {
 		resp, html := h.GetHTML(guest, path)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s expected 200, got %d", path, resp.StatusCode)

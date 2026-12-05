@@ -26,6 +26,7 @@ func TestDefaultFourDomainsAutoImportOnFreshDB(t *testing.T) {
 	application, err := app.New(app.Config{
 		DBPath:        dbPath,
 		AdminPassword: "prod-owner-password",
+		OwnerPath:     ownerEntryTestPath,
 		SessionSecret: "prod-session-secret-32bytes-test",
 		Clock:         clk,
 	})
@@ -53,7 +54,7 @@ func TestDefaultFourDomainsAutoImportOnFreshDB(t *testing.T) {
 	}
 
 	// 2. Owner logs in and inspects auto-imported 关注领域 & 种子信源.
-	owner := loginDirect(t, srv.URL, "prod-owner-password")
+	owner := loginDirect(t, srv.URL, ownerEntryTestPath, "prod-owner-password")
 
 	interests := fetchJSON[[]domain.Interest](t, owner, srv.URL+"/admin/api/interests")
 	if len(interests) != 4 {
@@ -301,6 +302,7 @@ func TestDefaultSeedSkippedOnPreExistingCustomDB(t *testing.T) {
 	app1, err := app.New(app.Config{
 		DBPath:             dbPath,
 		AdminPassword:      "owner-pass",
+		OwnerPath:          ownerEntryTestPath,
 		SessionSecret:      "fixed-secret-32bytes-for-test!!",
 		DisableDefaultSeed: true,
 		Clock:              clk,
@@ -309,7 +311,7 @@ func TestDefaultSeedSkippedOnPreExistingCustomDB(t *testing.T) {
 		t.Fatalf("app1 init failed: %v", err)
 	}
 	srv1 := httptest.NewServer(app1.Handler())
-	owner1 := loginDirect(t, srv1.URL, "owner-pass")
+	owner1 := loginDirect(t, srv1.URL, ownerEntryTestPath, "owner-pass")
 
 	reqBody := `{"name":"自定义领域","slug":"custom","visibility":"private","selection_mode":"per_item"}`
 	resp, err := owner1.Post(srv1.URL+"/admin/api/interests", "application/json", strings.NewReader(reqBody))
@@ -324,6 +326,7 @@ func TestDefaultSeedSkippedOnPreExistingCustomDB(t *testing.T) {
 	app2, err := app.New(app.Config{
 		DBPath:        dbPath,
 		AdminPassword: "owner-pass",
+		OwnerPath:     ownerEntryTestPath,
 		SessionSecret: "fixed-secret-32bytes-for-test!!",
 		Clock:         clk,
 	})
@@ -334,7 +337,7 @@ func TestDefaultSeedSkippedOnPreExistingCustomDB(t *testing.T) {
 	srv2 := httptest.NewServer(app2.Handler())
 	defer srv2.Close()
 
-	owner2 := loginDirect(t, srv2.URL, "owner-pass")
+	owner2 := loginDirect(t, srv2.URL, ownerEntryTestPath, "owner-pass")
 	interests := fetchJSON[[]domain.Interest](t, owner2, srv2.URL+"/admin/api/interests")
 	if len(interests) != 1 || interests[0].Slug != "custom" {
 		t.Fatalf("expected only pre-existing custom interest, got %+v", interests)
@@ -345,12 +348,12 @@ func TestDefaultSeedSkippedOnPreExistingCustomDB(t *testing.T) {
 	}
 }
 
-func loginDirect(t *testing.T, baseURL, password string) *http.Client {
+func loginDirect(t *testing.T, baseURL, ownerPath, password string) *http.Client {
 	t.Helper()
 	h := &testkit.Harness{T: t}
 	client := h.NewClient()
 	form := url.Values{"password": {password}}
-	resp, err := client.Post(baseURL+"/admin/login", "application/x-www-form-urlencoded", strings.NewReader(form.Encode()))
+	resp, err := client.Post(baseURL+"/"+ownerPath, "application/x-www-form-urlencoded", strings.NewReader(form.Encode()))
 	if err != nil {
 		t.Fatalf("loginDirect POST: %v", err)
 	}
