@@ -28,7 +28,10 @@
       </div>
       <div class="interest-pills">
         {{range .Interests}}
-          <a class="pill" href="/interests/{{.Slug}}">{{.Name}}</a>
+          <a class="pill" href="/interests/{{.Slug}}">
+            <span class="pill-dot" style="background-color:{{if .Color}}{{.Color}}{{else}}var(--accent){{end}}"></span>
+            <span>{{.Name}}</span>
+          </a>
         {{end}}
       </div>
     </div>
@@ -45,7 +48,9 @@
           <article class="selection-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <a class="badge badge-accent" href="/interests/{{.InterestSlug}}">{{.InterestName}}</a>
+                <a class="badge badge-accent" href="/interests/{{.InterestSlug}}">
+                  <span class="color-dot" style="background-color:{{if .InterestColor}}{{.InterestColor}}{{else}}var(--accent){{end}}"></span>{{.InterestName}}
+                </a>
                 {{if $.IsOwner}}
                   <span class="badge {{if eq .InterestVis "public"}}badge-public{{else}}badge-private{{end}}">{{.InterestVis.Label}}</span>
                 {{end}}

@@ -65,7 +65,9 @@
           <div class="column-head">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <h2 style="margin:0;font-size:17px;">
-                <a href="/interests/{{.InterestSlug}}" style="color:var(--ink);">{{.InterestName}}</a>
+                <a href="/interests/{{.InterestSlug}}" style="color:var(--ink);display:inline-flex;align-items:center;gap:6px;">
+                  <span class="color-dot" style="background-color:{{if .InterestColor}}{{.InterestColor}}{{else}}var(--accent){{end}}"></span>{{.InterestName}}
+                </a>
               </h2>
               {{if eq .InterestVisibility "public"}}
                 <span class="badge badge-public">公开</span>

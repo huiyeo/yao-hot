@@ -19,6 +19,7 @@
       <div class="interest-pills">
         {{range .Interests}}
           <a class="pill" href="/interests/{{.Slug}}">
+            <span class="pill-dot" style="background-color:{{if .Color}}{{.Color}}{{else}}var(--accent){{end}}"></span>
             <span>{{.Name}}</span>
             {{if $.IsOwner}}
               <span class="pill-dot {{if eq .Visibility "public"}}dot-public{{else}}dot-private{{end}}"></span>
@@ -40,17 +41,36 @@
           <a class="muted" href="{{if .HasLatestDigest}}/digest/{{.LatestDigest.DigestDate}}{{else}}/digest{{end}}" style="font-weight:500;">完整日报 →</a>
         </div>
         {{if and .HasLatestDigest .MorningHighlights}}
-          <div class="morning-focus-list">
-            {{range .MorningHighlights}}
-              <div class="morning-focus-item">
-                <div style="min-width:0;flex:1;">
-                  <span class="badge badge-accent" style="margin-right:6px;">{{.InterestName}}</span>
-                  <a href="/materials/{{.MaterialID}}" data-focus-material="{{.MaterialID}}" data-focus-event="{{.EventID}}" data-focus-title="{{.DisplayTitle}}" style="font-weight:600;font-size:13px;color:var(--ink);">{{.DisplayTitle}}</a>
+          {{if gt (len .MorningHighlights) 0}}
+            {{with index .MorningHighlights 0}}
+              <div class="headline-card" style="margin-top:12px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="badge badge-score mono">{{printf "%.1f" .Score}} 分</span>
+                  <span class="badge badge-accent">{{.InterestName}}</span>
                 </div>
-                <span class="muted mono">{{printf "%.1f" .Score}} 分</span>
+                <h2 class="headline-title">
+                  <a href="/materials/{{.MaterialID}}" data-focus-material="{{.MaterialID}}" data-focus-event="{{.EventID}}" data-focus-title="{{.DisplayTitle}}" style="color:var(--ink);">{{.DisplayTitle}}</a>
+                </h2>
+                <p class="headline-summary">{{.ZhSummary}}</p>
+                <button type="button" class="btn btn-sm btn-primary" data-focus-material="{{.MaterialID}}" data-focus-event="{{.EventID}}" data-focus-title="{{.DisplayTitle}}">打开专注精读</button>
               </div>
             {{end}}
-          </div>
+          {{end}}
+          {{if gt (len .MorningHighlights) 1}}
+            <div class="morning-focus-list">
+              {{range $i, $h := .MorningHighlights}}
+                {{if gt $i 0}}
+                  <div class="morning-focus-item">
+                    <div style="min-width:0;flex:1;">
+                      <span class="badge badge-accent" style="margin-right:6px;">{{$h.InterestName}}</span>
+                      <a href="/materials/{{$h.MaterialID}}" data-focus-material="{{$h.MaterialID}}" data-focus-event="{{$h.EventID}}" data-focus-title="{{$h.DisplayTitle}}" style="font-weight:600;font-size:13px;color:var(--ink);">{{$h.DisplayTitle}}</a>
+                    </div>
+                    <span class="muted mono">{{printf "%.1f" $h.Score}} 分</span>
+                  </div>
+                {{end}}
+              {{end}}
+            </div>
+          {{end}}
         {{else}}
           <p class="muted" style="margin:8px 0 0;">每日北京时间 08:00 自动出刊，当前暂无最新可见晨间焦点。</p>
         {{end}}
@@ -67,25 +87,27 @@
         {{if .HotEvents}}
           <div class="hot-events-list">
             {{range $idx, $ev := .HotEvents}}
-              <div class="hot-event-row">
-                <span class="hot-rank mono">{{add1 $idx}}</span>
-                <div style="min-width:0;flex:1;">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <a href="/events/{{$ev.ID}}" style="font-weight:600;font-size:13px;color:var(--ink);">{{$ev.Title}}</a>
-                    {{if $ev.QualifiedHot}}
-                      <span class="badge badge-accent">达标热门事件</span>
-                    {{end}}
-                    {{if eq $ev.Trend "new"}}
-                      <span class="badge badge-new">新</span>
-                    {{else if eq $ev.Trend "rising"}}
-                      <span class="badge badge-rising">上升</span>
-                    {{end}}
-                  </div>
-                  <div class="muted mono" style="margin-top:4px;">
-                    热度 {{printf "%.2f" $ev.Heat}} · {{$ev.UniqueSourceCount}} 家信源 · {{$ev.VisibleReportCount}} 篇报道
+              {{if lt $idx 4}}
+                <div class="hot-event-row">
+                  <span class="hot-rank mono">{{add1 $idx}}</span>
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <a href="/events/{{$ev.ID}}" data-focus-event="{{$ev.ID}}" data-focus-tab="event" data-focus-title="{{$ev.Title}}" style="font-weight:600;font-size:13px;color:var(--ink);">{{$ev.Title}}</a>
+                      {{if $ev.QualifiedHot}}
+                        <span class="badge badge-accent">达标热门事件</span>
+                      {{end}}
+                      {{if eq $ev.Trend "new"}}
+                        <span class="badge badge-new">新</span>
+                      {{else if eq $ev.Trend "rising"}}
+                        <span class="badge badge-rising">上升</span>
+                      {{end}}
+                    </div>
+                    <div class="muted mono" style="margin-top:4px;">
+                      热度 {{printf "%.2f" $ev.Heat}} · {{$ev.UniqueSourceCount}} 家信源 · {{$ev.VisibleReportCount}} 篇报道
+                    </div>
                   </div>
                 </div>
-              </div>
+              {{end}}
             {{end}}
           </div>
         {{else}}
@@ -101,7 +123,8 @@
         <div class="card bento-column">
           <div class="column-head">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <h2 style="margin:0;font-size:17px;">
+              <h2 style="margin:0;font-size:17px;display:flex;align-items:center;gap:8px;">
+                <span class="interest-chip" style="background-color:{{if .Interest.Color}}{{.Interest.Color}}{{else}}var(--accent){{end}}"></span>
                 <a href="/interests/{{.Interest.Slug}}" style="color:var(--ink);">{{.Interest.Name}}</a>
               </h2>
               <span class="badge badge-accent">{{.Interest.SelectionMode.Label}}</span>
@@ -276,16 +299,17 @@
 
     document.addEventListener('click', function(e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      var link = e.target.closest('a[data-focus-material]');
+      var link = e.target.closest('[data-focus-material]');
       if (!link) return;
       e.preventDefault();
       state.materialId = link.getAttribute('data-focus-material') || '';
       state.eventId = link.getAttribute('data-focus-event') || '0';
+      state.tab = link.getAttribute('data-focus-tab') || 'material';
       titleEl.textContent = link.getAttribute('data-focus-title') || link.textContent || '资料精读';
       openPageEl.href = link.getAttribute('href') || ('/materials/' + state.materialId);
       stage.classList.add('stage-focused');
       backdrop.classList.add('open');
-      loadTab('material');
+      loadTab(state.tab);
     });
 
     tabs.forEach(function(btn) {
