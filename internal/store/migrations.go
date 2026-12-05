@@ -576,6 +576,17 @@ ALTER TABLE model_configs ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT '';
 UPDATE model_configs SET thinking_enabled = 1, reasoning_effort = 'high' WHERE step = 'write';
 `,
 	},
+	{
+		version: 17,
+		name:    "seed_source_url_corrections",
+		sql: `
+-- 2026-12-05 核对初始种子信源地址后修正两处官方订阅地址；只更新仍指向旧默认地址的种子，可重复执行。
+UPDATE sources SET url = 'https://mistral.ai/news/rss'
+WHERE name = 'Mistral AI' AND url = 'https://mistral.ai/news/rss.xml';
+UPDATE sources SET url = 'https://theinitium.com/rss/'
+WHERE name = '端传媒公开内容' AND url = 'https://theinitium.com/newsfeed/';
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

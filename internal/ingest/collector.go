@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +22,10 @@ const (
 	defaultMaxConcurrency int   = 2       // ADR-0003 memory/CPU discipline
 	defaultJinaBaseURL          = "https://r.jina.ai"
 	maxPreviewWebItems          = 10
+
+	fetchMaxAttempts           = 3
+	defaultFetchRetryBaseDelay = 300 * time.Millisecond
+	maxFetchRetryAfter         = 5 * time.Second
 )
 
 var (
@@ -37,13 +43,15 @@ type CollectorOptions struct {
 	MaxConcurrency      int
 	JinaReaderBaseURL   string
 	JinaAPIKey          string
+	FetchRetryBaseDelay time.Duration
 	OnMaterialPersisted func(context.Context, domain.Material)
 	OnBatchInserted     func()
 }
 
 type fetchOptions struct {
-	UseJina    bool
-	PreferHTML bool
+	UseJina       bool
+	PreferHTML    bool
+	RetryNotFound bool
 }
 
 // Collector fetches external 信源 via the injected HTTP client and Clock seams,
@@ -55,6 +63,7 @@ type Collector struct {
 	maxBodyBytes        int64
 	jinaBaseURL         string
 	jinaAPIKey          string
+	fetchRetryBase      time.Duration
 	onMaterialPersisted func(context.Context, domain.Material)
 	onBatchInserted     func()
 	sem                 chan struct{}
@@ -80,6 +89,9 @@ func NewCollector(httpClient *http.Client, st *store.Store, clk clock.Clock, opt
 	if opts.MaxConcurrency <= 0 {
 		opts.MaxConcurrency = defaultMaxConcurrency
 	}
+	if opts.FetchRetryBaseDelay <= 0 {
+		opts.FetchRetryBaseDelay = defaultFetchRetryBaseDelay
+	}
 	jinaBase := strings.TrimRight(strings.TrimSpace(opts.JinaReaderBaseURL), "/")
 	if jinaBase == "" {
 		jinaBase = defaultJinaBaseURL
@@ -91,6 +103,7 @@ func NewCollector(httpClient *http.Client, st *store.Store, clk clock.Clock, opt
 		maxBodyBytes:        opts.MaxBodyBytes,
 		jinaBaseURL:         jinaBase,
 		jinaAPIKey:          strings.TrimSpace(opts.JinaAPIKey),
+		fetchRetryBase:      opts.FetchRetryBaseDelay,
 		onMaterialPersisted: opts.OnMaterialPersisted,
 		onBatchInserted:     opts.OnBatchInserted,
 		sem:                 make(chan struct{}, opts.MaxConcurrency),
@@ -304,20 +317,48 @@ func (c *Collector) fetch(ctx context.Context, rawURL string, opts fetchOptions)
 		targetURL = c.jinaBaseURL + "/" + trimmed
 	}
 
+	var lastErr error
+	for attempt := 1; attempt <= fetchMaxAttempts; attempt++ {
+		data, ct, failure := c.fetchOnce(ctx, targetURL, opts)
+		if failure == nil {
+			return data, ct, nil
+		}
+		lastErr = failure.err
+		if !failure.retryable || attempt == fetchMaxAttempts {
+			break
+		}
+		delay := c.fetchRetryDelay(attempt, failure.retryAfter)
+		log.Printf("ingest: 抓取 %s 第 %d 次失败（%v），%s 后重试", targetURL, attempt, failure.err, delay)
+		if err := sleepContext(ctx, delay); err != nil {
+			return nil, "", err
+		}
+	}
+	return nil, "", lastErr
+}
+
+// fetchFailure 记录单次抓取失败，并标明是否属于可重试的瞬时错误。
+type fetchFailure struct {
+	err        error
+	retryable  bool
+	retryAfter time.Duration
+}
+
+func (c *Collector) fetchOnce(ctx context.Context, targetURL string, opts fetchOptions) ([]byte, string, *fetchFailure) {
 	select {
 	case c.sem <- struct{}{}:
 		defer func() { <-c.sem }()
 	case <-ctx.Done():
-		return nil, "", ctx.Err()
+		return nil, "", &fetchFailure{err: ctx.Err()}
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
-		return nil, "", fmt.Errorf("build source request: %w", err)
+		return nil, "", &fetchFailure{err: fmt.Errorf("build source request: %w", err)}
 	}
 	req.Header.Set("User-Agent", "yao-hot/0.1 (+https://hot.524070.xyz)")
 	if opts.PreferHTML {
 		req.Header.Set("Accept", "text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.1")
+		req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
 		if opts.UseJina {
 			req.Header.Set("X-Return-Format", "html")
 		}
@@ -330,23 +371,83 @@ func (c *Collector) fetch(ctx context.Context, rawURL string, opts fetchOptions)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, "", fmt.Errorf("fetch source: %w", err)
+		return nil, "", &fetchFailure{
+			err:       fmt.Errorf("fetch source: %w", err),
+			retryable: ctx.Err() == nil,
+		}
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("fetch source status %d", resp.StatusCode)
+		return nil, "", &fetchFailure{
+			err:        fmt.Errorf("fetch source status %d", resp.StatusCode),
+			retryable:  fetchStatusRetryable(resp.StatusCode, opts.RetryNotFound),
+			retryAfter: parseRetryAfter(resp.Header.Get("Retry-After")),
+		}
 	}
 
 	limited := io.LimitReader(resp.Body, c.maxBodyBytes+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return nil, "", fmt.Errorf("read source body: %w", err)
+		return nil, "", &fetchFailure{
+			err:       fmt.Errorf("read source body: %w", err),
+			retryable: ctx.Err() == nil,
+		}
 	}
 	if int64(len(data)) > c.maxBodyBytes {
-		return nil, "", fmt.Errorf("%w (%d bytes)", ErrResponseTooLarge, c.maxBodyBytes)
+		return nil, "", &fetchFailure{err: fmt.Errorf("%w (%d bytes)", ErrResponseTooLarge, c.maxBodyBytes)}
 	}
 	return data, resp.Header.Get("Content-Type"), nil
+}
+
+// fetchStatusRetryable 判定非 2xx 状态是否属于瞬时失败。网页列表的 404 常由反爬风控在
+// 采集高峰时返回，因此仅在列表抓取且 RetryNotFound 为真时视为可重试。
+func fetchStatusRetryable(status int, retryNotFound bool) bool {
+	switch status {
+	case http.StatusForbidden, http.StatusRequestTimeout, http.StatusTooEarly,
+		http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway,
+		http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	case http.StatusNotFound:
+		return retryNotFound
+	default:
+		return false
+	}
+}
+
+// parseRetryAfter 解析 Retry-After 的秒数形式；HTTP 日期形式忽略。
+func parseRetryAfter(raw string) time.Duration {
+	secs, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || secs <= 0 {
+		return 0
+	}
+	return time.Duration(secs) * time.Second
+}
+
+// fetchRetryDelay 按指数退避计算下次重试等待，Retry-After 更长时优先采用，并设上限。
+func (c *Collector) fetchRetryDelay(attempt int, retryAfter time.Duration) time.Duration {
+	delay := c.fetchRetryBase
+	for i := 1; i < attempt; i++ {
+		delay *= 2
+	}
+	if retryAfter > delay {
+		delay = retryAfter
+	}
+	if delay > maxFetchRetryAfter {
+		delay = maxFetchRetryAfter
+	}
+	return delay
+}
+
+func sleepContext(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 func (c *Collector) tryMarkActive(sourceID int64) bool {

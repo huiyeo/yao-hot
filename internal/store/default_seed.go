@@ -127,7 +127,7 @@ func defaultSourcesSpec() []seedSourceSpec {
 		{Name: "Hugging Face Blog", Kind: domain.SourceKindRSS, URL: "https://huggingface.co/blog/feed.xml", Tier: domain.SourceTierOfficial, FetchIntervalMinutes: 60, DailyLimit: 30, InterestSlugs: []string{"ai"}},
 		{Name: "NVIDIA Blog", Kind: domain.SourceKindRSS, URL: "https://blogs.nvidia.com/feed/", Tier: domain.SourceTierOfficial, FetchIntervalMinutes: 60, DailyLimit: 30, InterestSlugs: []string{"ai"}},
 		{Name: "GitHub AI & ML Blog", Kind: domain.SourceKindRSS, URL: "https://github.blog/ai-and-ml/feed/", Tier: domain.SourceTierOfficial, FetchIntervalMinutes: 60, DailyLimit: 30, InterestSlugs: []string{"ai"}},
-		{Name: "Mistral AI", Kind: domain.SourceKindRSS, URL: "https://mistral.ai/news/rss.xml", Tier: domain.SourceTierOfficial, FetchIntervalMinutes: 60, DailyLimit: 30, InterestSlugs: []string{"ai"}},
+		{Name: "Mistral AI", Kind: domain.SourceKindRSS, URL: "https://mistral.ai/news/rss", Tier: domain.SourceTierOfficial, FetchIntervalMinutes: 60, DailyLimit: 30, InterestSlugs: []string{"ai"}},
 		{Name: "Berkeley AI Research", Kind: domain.SourceKindRSS, URL: "https://bair.berkeley.edu/blog/feed.xml", Tier: domain.SourceTierOfficial, FetchIntervalMinutes: 120, DailyLimit: 20, InterestSlugs: []string{"ai"}},
 
 		// ===== AI（逐条评分）· 三级媒体与个人 =====
@@ -187,7 +187,7 @@ func defaultSourcesSpec() []seedSourceSpec {
 		{Name: "联合早报中国", Kind: domain.SourceKindWebList, URL: "https://www.zaobao.com/realtime/china", Tier: domain.SourceTierMedia, FetchIntervalMinutes: 30, DailyLimit: 80, Config: domain.SourceConfig{ListSelector: "a"}, InterestSlugs: []string{"china"}},
 		{Name: "纽约时报中文网", Kind: domain.SourceKindRSS, URL: "https://cn.nytimes.com/rss/", Tier: domain.SourceTierMedia, FetchIntervalMinutes: 60, DailyLimit: 60, InterestSlugs: []string{"china"}},
 		{Name: "德国之声中文", Kind: domain.SourceKindRSS, URL: "https://rss.dw.com/rdf/rss-chi-all", Tier: domain.SourceTierMedia, FetchIntervalMinutes: 60, DailyLimit: 60, InterestSlugs: []string{"china"}},
-		{Name: "端传媒公开内容", Kind: domain.SourceKindRSS, URL: "https://theinitium.com/newsfeed/", Tier: domain.SourceTierMedia, FetchIntervalMinutes: 60, DailyLimit: 60, InterestSlugs: []string{"china"}},
+		{Name: "端传媒公开内容", Kind: domain.SourceKindRSS, URL: "https://theinitium.com/rss/", Tier: domain.SourceTierMedia, FetchIntervalMinutes: 60, DailyLimit: 60, InterestSlugs: []string{"china"}},
 	}
 }
 

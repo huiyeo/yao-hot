@@ -171,7 +171,7 @@ func (c *Collector) fetchAndExtractWebEntry(ctx context.Context, entry webListEn
 }
 
 func (c *Collector) previewWebList(ctx context.Context, listURL string, cfg domain.SourceConfig) ([]domain.PreviewMaterial, error) {
-	listData, _, err := c.fetch(ctx, listURL, fetchOptions{UseJina: cfg.UseJinaReader, PreferHTML: true})
+	listData, _, err := c.fetch(ctx, listURL, fetchOptions{UseJina: cfg.UseJinaReader, PreferHTML: true, RetryNotFound: true})
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (c *Collector) previewWebList(ctx context.Context, listURL string, cfg doma
 }
 
 func (c *Collector) collectWebList(ctx context.Context, src domain.Source, collectedAt time.Time, remaining int) (domain.CollectResult, string, error) {
-	listData, _, err := c.fetch(ctx, src.URL, fetchOptions{UseJina: src.Config.UseJinaReader, PreferHTML: true})
+	listData, _, err := c.fetch(ctx, src.URL, fetchOptions{UseJina: src.Config.UseJinaReader, PreferHTML: true, RetryNotFound: true})
 	if err != nil {
 		return domain.CollectResult{}, "", err
 	}
