@@ -1,6 +1,6 @@
 # 开发环境事实
 
-本机（Windows 11）上会让 agent 走弯路的几条事实。凡是能被脚本固定的，都已经固定在 `script/` 里；这里只记录脚本替你决定的原因，以及查不到的坑。
+Windows 11 开发机（以及 Linux/WSL 主机，见「Go」一节的平台说明）上会让 agent 走弯路的几条事实。凡是能被脚本固定的，都已经固定在 `script/` 里；这里只记录脚本替你决定的原因，以及查不到的坑。
 
 ## Go
 
@@ -8,6 +8,7 @@
 - `%LOCALAPPDATA%\go-build` 与 `%USERPROFILE%\go\pkg\mod` 不可写；所有缓存固定在仓库内 `.tools/`（已 gitignore）。
 - 直接用 `script/go.ps1 <go 子命令>`，它设好 `GOCACHE`、`GOMODCACHE`、`GOPATH`、`GOTMPDIR`、`TEMP`、`TMP`。
 - 提交前跑 `script/check.ps1`（gofmt + go vet + go test），与 CI 同一组命令。
+- Linux/WSL 主机没有 `pwsh`：直接使用 `go`、`gofmt` 与 `script/check.sh`（gofmt + go vet + go test，与 CI 同一组命令）；`script/env.ps1` 里的 `GOCACHE`、`GOMODCACHE` 等只对 Windows 有效。
 
 ## 临时目录
 
@@ -34,3 +35,13 @@ script/go.ps1 test -race ./internal/store
 ## 容器
 
 本机没有 Docker，镜像只由 GitHub Actions 在 `v*` tag 上构建并推送到 GHCR。本地能验证的是脚本逻辑：`script/update_sh_test.sh` 用假 docker/curl 跑遍 `deploy/update.sh` 的成功、拉取失败、启动失败、首次部署、同镜像与 VERSION 展开，CI 也会跑它。
+
+## 线上核实
+
+issues 里的「线上」状态可在部署主机上只读核对：
+
+- 部署主机：在会话中用 `ssh_list` 查看 SSH 别名；仓库检出在 `~/yao-hot`。
+- 应用以 UID 65532 运行，数据在 `/var/lib/yao-hot/yao-hot.db`。只读查询：`sudo sqlite3 -readonly /var/lib/yao-hot/yao-hot.db "<SQL>"`。
+- 配置在 `/etc/yao-hot/yao-hot.env`（含密钥，只取需要的键，勿贴密钥）。
+- 常用表：`sources`（信源与 `last_error`、`last_collected_at`、`last_inserted_count`）、`model_configs`（模型步骤与价格）、`model_usage_logs`（用量与成本）、`job_run_logs`（采集与流水线运行记录）。
+- `sources.last_error` 是上次采集的快照。判断站点是否可用时，用采集器实际抓取或 `PreviewSource` 复测，普通 curl 的结果不能作为判据。
