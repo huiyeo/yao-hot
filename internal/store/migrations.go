@@ -557,6 +557,14 @@ ALTER TABLE model_usage_logs ADD COLUMN cache_hit_input_tokens INTEGER;
 ALTER TABLE model_usage_logs ADD COLUMN cache_miss_input_tokens INTEGER;
 `,
 	},
+	{
+		version: 15,
+		name:    "model_config_free_flag",
+		sql: `
+-- 免费模型标记。未标记免费的启用付费步骤必须填写大于 0 的价格；历史零价配置保留以便诊断页提示补录。
+ALTER TABLE model_configs ADD COLUMN free_model INTEGER NOT NULL DEFAULT 0 CHECK (free_model IN (0, 1));
+`,
+	},
 }
 
 func runMigrations(ctx context.Context, db *sql.DB, now time.Time) error {

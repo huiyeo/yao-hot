@@ -340,10 +340,11 @@ func TestLifecycle_BodyCleanup30DaysPreservesSelectedAndHotEvents(t *testing.T) 
 		{"event_review", "mock-event-review"},
 	} {
 		resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+st.step, map[string]any{
-			"base_url": h.ExternalMock.URL + "/v1",
-			"model":    st.model,
-			"api_key":  "sk-test",
-			"enabled":  true,
+			"base_url":   h.ExternalMock.URL + "/v1",
+			"model":      st.model,
+			"api_key":    "sk-test",
+			"free_model": true,
+			"enabled":    true,
 		})
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("configure model %s: %d %s", st.step, resp.StatusCode, string(body))

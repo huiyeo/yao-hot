@@ -23,7 +23,7 @@ func ShanghaiMonth(t time.Time) string {
 // ListModelConfigs returns all per-step OpenAI-compatible model configurations in pipeline order.
 func (s *Store) ListModelConfigs(ctx context.Context) ([]domain.ModelStepConfig, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT step, base_url, model, api_key, tiered_pricing,
+SELECT step, base_url, model, api_key, tiered_pricing, free_model,
        peak_cache_hit_input_per_1m, peak_cache_miss_input_per_1m, peak_output_per_1m,
        offpeak_cache_hit_input_per_1m, offpeak_cache_miss_input_per_1m, offpeak_output_per_1m,
        enabled, updated_at
@@ -62,7 +62,7 @@ func (s *Store) GetModelConfig(ctx context.Context, step domain.ModelStep) (doma
 		return domain.ModelStepConfig{}, fmt.Errorf("invalid model step %q", step)
 	}
 	row := s.db.QueryRowContext(ctx, `
-SELECT step, base_url, model, api_key, tiered_pricing,
+SELECT step, base_url, model, api_key, tiered_pricing, free_model,
        peak_cache_hit_input_per_1m, peak_cache_miss_input_per_1m, peak_output_per_1m,
        offpeak_cache_hit_input_per_1m, offpeak_cache_miss_input_per_1m, offpeak_output_per_1m,
        enabled, updated_at
@@ -83,6 +83,9 @@ func (s *Store) UpsertModelConfig(ctx context.Context, in domain.ModelStepConfig
 	if !in.Step.Valid() {
 		return domain.ModelStepConfig{}, fmt.Errorf("invalid model step %q", in.Step)
 	}
+	if in.ZeroPricedPaid() {
+		return domain.ModelStepConfig{}, fmt.Errorf("付费步骤「%s」未标记免费且所有单价为 0，请填写大于 0 的价格或勾选「免费模型」", in.Step.Label())
+	}
 	apiKey := strings.TrimSpace(in.APIKey)
 	if preserveAPIKey && apiKey == "" {
 		existing, err := s.GetModelConfig(ctx, in.Step)
@@ -95,16 +98,17 @@ func (s *Store) UpsertModelConfig(ctx context.Context, in domain.ModelStepConfig
 	ts := now.In(clock.ShanghaiLocation).Format(time.RFC3339Nano)
 	_, err := s.db.ExecContext(ctx, `
 INSERT INTO model_configs (
-	step, base_url, model, api_key, tiered_pricing,
+	step, base_url, model, api_key, tiered_pricing, free_model,
 	peak_cache_hit_input_per_1m, peak_cache_miss_input_per_1m, peak_output_per_1m,
 	offpeak_cache_hit_input_per_1m, offpeak_cache_miss_input_per_1m, offpeak_output_per_1m,
 	enabled, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(step) DO UPDATE SET
 	base_url = excluded.base_url,
 	model = excluded.model,
 	api_key = excluded.api_key,
 	tiered_pricing = excluded.tiered_pricing,
+	free_model = excluded.free_model,
 	peak_cache_hit_input_per_1m = excluded.peak_cache_hit_input_per_1m,
 	peak_cache_miss_input_per_1m = excluded.peak_cache_miss_input_per_1m,
 	peak_output_per_1m = excluded.peak_output_per_1m,
@@ -114,7 +118,7 @@ ON CONFLICT(step) DO UPDATE SET
 	enabled = excluded.enabled,
 	updated_at = excluded.updated_at`,
 		string(in.Step), strings.TrimSpace(in.BaseURL), strings.TrimSpace(in.Model), apiKey,
-		boolToInt(in.TieredPricing),
+		boolToInt(in.TieredPricing), boolToInt(in.FreeModel),
 		in.PeakPrice.CacheHitInputPer1M, in.PeakPrice.CacheMissInputPer1M, in.PeakPrice.OutputPer1M,
 		in.OffpeakPrice.CacheHitInputPer1M, in.OffpeakPrice.CacheMissInputPer1M, in.OffpeakPrice.OutputPer1M,
 		boolToInt(in.Enabled), ts,
@@ -130,12 +134,13 @@ func scanModelConfig(row scannable) (domain.ModelStepConfig, error) {
 		cfg        domain.ModelStepConfig
 		stepStr    string
 		tieredInt  int
+		freeInt    int
 		enabledInt int
 		updatedStr string
 	)
 	if err := row.Scan(
 		&stepStr, &cfg.BaseURL, &cfg.Model, &cfg.APIKey,
-		&tieredInt,
+		&tieredInt, &freeInt,
 		&cfg.PeakPrice.CacheHitInputPer1M, &cfg.PeakPrice.CacheMissInputPer1M, &cfg.PeakPrice.OutputPer1M,
 		&cfg.OffpeakPrice.CacheHitInputPer1M, &cfg.OffpeakPrice.CacheMissInputPer1M, &cfg.OffpeakPrice.OutputPer1M,
 		&enabledInt, &updatedStr,
@@ -144,6 +149,7 @@ func scanModelConfig(row scannable) (domain.ModelStepConfig, error) {
 	}
 	cfg.Step = domain.ModelStep(stepStr)
 	cfg.TieredPricing = tieredInt != 0
+	cfg.FreeModel = freeInt != 0
 	cfg.Enabled = enabledInt != 0
 	if updatedStr != "" {
 		cfg.UpdatedAt = parseTimestamp(updatedStr)

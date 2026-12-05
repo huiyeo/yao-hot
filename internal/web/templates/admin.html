@@ -135,6 +135,12 @@
           </div>
           <div class="field">
             <label style="display:inline-flex;align-items:center;gap:6px;">
+              <input type="checkbox" name="free_model" {{if .FreeModel}}checked{{end}} />
+              <span>免费模型（勾选后允许单价为 0；未勾选的启用付费步骤必须填写大于 0 的价格）</span>
+            </label>
+          </div>
+          <div class="field">
+            <label style="display:inline-flex;align-items:center;gap:6px;">
               <input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}} />
               <span>启用该步骤模型</span>
             </label>
@@ -651,6 +657,7 @@
       offpeak_cache_hit_input_per_1m: Number(fd.get('offpeak_cache_hit_input_per_1m') || 0),
       offpeak_cache_miss_input_per_1m: Number(fd.get('offpeak_cache_miss_input_per_1m') || 0),
       offpeak_output_per_1m: Number(fd.get('offpeak_output_per_1m') || 0),
+      free_model: fd.get('free_model') === 'on',
       enabled: !!(enabledEl && enabledEl.checked)
     };
     var res = await fetch('/admin/api/models/' + encodeURIComponent(step), {

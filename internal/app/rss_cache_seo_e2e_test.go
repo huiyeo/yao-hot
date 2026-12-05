@@ -584,10 +584,11 @@ func TestTieredPerIPRateLimitingE2E(t *testing.T) {
 	})
 	baseURL := strings.TrimSuffix(mockLLMURL, "/chat/completions")
 	if resp, body := h.DoJSON(owner, http.MethodPut, "/admin/api/models/translate", map[string]any{
-		"base_url": baseURL,
-		"model":    "mock-translate",
-		"api_key":  "sk-test",
-		"enabled":  true,
+		"base_url":   baseURL,
+		"model":      "mock-translate",
+		"api_key":    "sk-test",
+		"free_model": true,
+		"enabled":    true,
 	}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("configure translate model failed: %d %s", resp.StatusCode, string(body))
 	}

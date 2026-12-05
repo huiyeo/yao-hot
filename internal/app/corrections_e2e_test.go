@@ -522,10 +522,11 @@ func TestManualEventCorrectionsMoveMergeSplitAndHeatTimelineSync(t *testing.T) {
 		{"event_group", "mock-event-group"},
 	} {
 		r, b := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+extra.step, map[string]any{
-			"base_url": llmBase,
-			"model":    extra.model,
-			"api_key":  "sk-test",
-			"enabled":  true,
+			"base_url":   llmBase,
+			"model":      extra.model,
+			"api_key":    "sk-test",
+			"free_model": true,
+			"enabled":    true,
 		})
 		if r.StatusCode != http.StatusOK {
 			t.Fatalf("configure %s failed: %d %s", extra.step, r.StatusCode, string(b))
@@ -772,10 +773,11 @@ func TestManualEventLockBlocksAutoGroupingRecomputeAndMemberReview(t *testing.T)
 		{"event_group", "mock-event-group"},
 	} {
 		r, b := h.DoJSON(owner, http.MethodPut, "/admin/api/models/"+extra.step, map[string]any{
-			"base_url": llmBase,
-			"model":    extra.model,
-			"api_key":  "sk-test",
-			"enabled":  true,
+			"base_url":   llmBase,
+			"model":      extra.model,
+			"api_key":    "sk-test",
+			"free_model": true,
+			"enabled":    true,
 		})
 		if r.StatusCode != http.StatusOK {
 			t.Fatalf("configure %s failed: %d %s", extra.step, r.StatusCode, string(b))

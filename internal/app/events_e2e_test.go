@@ -935,7 +935,7 @@ func TestHomepageHotEventsEventDetailTimelineAndPrivacyIsolation(t *testing.T) {
 
 	configureAllModelSteps(t, h, owner, llmBase, 1.0, 2.0)
 	h.DoJSON(owner, http.MethodPut, "/admin/api/models/event_group", map[string]any{
-		"base_url": llmBase, "model": "mock-event-group-model", "api_key": "sk-eg", "enabled": true,
+		"base_url": llmBase, "model": "mock-event-group-model", "api_key": "sk-eg", "free_model": true, "enabled": true,
 	})
 
 	mustCreateSource(t, h, owner, map[string]any{
@@ -1343,7 +1343,7 @@ func TestTransientEventGroupFailureDefersDedupSafely(t *testing.T) {
 
 	configureAllModelSteps(t, h, owner, llmBase, 0.5, 1.0)
 	h.DoJSON(owner, http.MethodPut, "/admin/api/models/event_group", map[string]any{
-		"base_url": llmBase, "model": "mock-eg", "api_key": "sk-eg", "enabled": true,
+		"base_url": llmBase, "model": "mock-eg", "api_key": "sk-eg", "free_model": true, "enabled": true,
 	})
 
 	mustCreateSource(t, h, owner, map[string]any{

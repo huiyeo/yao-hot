@@ -16,6 +16,13 @@
     </div>
   </div>
 
+  {{if .ZeroPricePaidSteps}}
+  <div class="card" style="border:1px solid #dc2626;background:#fef2f2;">
+    <strong style="color:#b91c1c;font-size:14px;">警告：检测到 {{len .ZeroPricePaidSteps}} 个零价付费步骤 —— {{range $i, $s := .ZeroPricePaidSteps}}{{if $i}}、{{end}}{{$s}}{{end}}</strong>
+    <p class="muted" style="margin:6px 0 0;">这些步骤已启用、未标记免费且所有单价为 0，付费调用会静默计为 0 元，月度预算熔断不会触发。请到「站主后台 → 模型与预算」为它们填写大于 0 的价格，或在确属免费模型时勾选「免费模型」。</p>
+  </div>
+  {{end}}
+
   {{if ge (len .Events) 2}}
   <div class="card">
     <details class="edit-box" style="margin-top:0;" ontoggle="hydrateCorrectionSelects(this)">

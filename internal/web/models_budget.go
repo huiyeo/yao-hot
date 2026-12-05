@@ -20,6 +20,7 @@ type modelConfigPayload struct {
 	OffpeakCacheHitInputPer1M  *float64 `json:"offpeak_cache_hit_input_per_1m"`
 	OffpeakCacheMissInputPer1M *float64 `json:"offpeak_cache_miss_input_per_1m"`
 	OffpeakOutputPer1M         *float64 `json:"offpeak_output_per_1m"`
+	FreeModel                  *bool    `json:"free_model"`
 	Enabled                    *bool    `json:"enabled"`
 }
 
@@ -88,8 +89,12 @@ func (s *Server) handleUpdateModelAPI(w http.ResponseWriter, r *http.Request) {
 	if p.TieredPricing != nil {
 		tiered = *p.TieredPricing
 	}
+	free := false
+	if p.FreeModel != nil {
+		free = *p.FreeModel
+	}
 
-	saved, err := s.store.UpsertModelConfig(r.Context(), domain.ModelStepConfig{
+	cfg := domain.ModelStepConfig{
 		Step:          step,
 		BaseURL:       strings.TrimSpace(p.BaseURL),
 		Model:         strings.TrimSpace(p.Model),
@@ -97,8 +102,17 @@ func (s *Server) handleUpdateModelAPI(w http.ResponseWriter, r *http.Request) {
 		TieredPricing: tiered,
 		PeakPrice:     peak,
 		OffpeakPrice:  offpeak,
+		FreeModel:     free,
 		Enabled:       enabled,
-	}, !p.ClearAPIKey, s.clk.Now())
+	}
+	if cfg.ZeroPricedPaid() {
+		writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "付费步骤「" + step.Label() + "」未标记免费且所有单价为 0，请填写大于 0 的价格或勾选「免费模型」",
+		})
+		return
+	}
+
+	saved, err := s.store.UpsertModelConfig(r.Context(), cfg, !p.ClearAPIKey, s.clk.Now())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return

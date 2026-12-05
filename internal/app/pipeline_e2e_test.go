@@ -202,6 +202,7 @@ func configureAllModelSteps(t *testing.T, h *testkit.Harness, owner *http.Client
 			"peak_cache_hit_input_per_1m":  inPrice,
 			"peak_cache_miss_input_per_1m": inPrice,
 			"peak_output_per_1m":           outPrice,
+			"free_model":                   inPrice == 0 && outPrice == 0,
 			"enabled":                      true,
 		})
 		if resp.StatusCode != http.StatusOK {

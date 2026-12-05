@@ -87,13 +87,20 @@ func (s *Server) handleDiagnosticsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "load events failed", http.StatusInternalServerError)
 		return
 	}
+	modelCfgs, err := s.store.ListModelConfigs(r.Context())
+	if err != nil {
+		http.Error(w, "load model configs failed", http.StatusInternalServerError)
+		return
+	}
+	zeroPriceSteps := domain.ZeroPricedPaidStepLabels(modelCfgs)
 	s.tmpl.render(w, http.StatusOK, "diagnostics.html", map[string]any{
-		"PageTitle":   "内容诊断",
-		"ActiveNav":   "diagnostics",
-		"IsOwner":     true,
-		"Budget":      budget,
-		"Diagnostics": items,
-		"Interests":   interests,
-		"Events":      events,
+		"PageTitle":          "内容诊断",
+		"ActiveNav":          "diagnostics",
+		"IsOwner":            true,
+		"Budget":             budget,
+		"Diagnostics":        items,
+		"Interests":          interests,
+		"Events":             events,
+		"ZeroPricePaidSteps": zeroPriceSteps,
 	})
 }

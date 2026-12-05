@@ -77,6 +77,16 @@ func (s ModelStep) Label() string {
 	}
 }
 
+// IsPaid reports whether s is billed against the monthly budget cap.
+func (s ModelStep) IsPaid() bool {
+	for _, p := range PaidModelSteps {
+		if p == s {
+			return true
+		}
+	}
+	return false
+}
+
 // ModelPriceCNY holds the three per-million-token prices in CNY for one billing period.
 // Cache hit and cache miss input tokens are billed at their own rates.
 type ModelPriceCNY struct {
@@ -94,8 +104,32 @@ type ModelStepConfig struct {
 	TieredPricing bool
 	PeakPrice     ModelPriceCNY
 	OffpeakPrice  ModelPriceCNY
+	FreeModel     bool
 	Enabled       bool
 	UpdatedAt     time.Time
+}
+
+// pricesAllZero reports whether all six configured prices are zero.
+func (c ModelStepConfig) pricesAllZero() bool {
+	return c.PeakPrice.CacheHitInputPer1M == 0 && c.PeakPrice.CacheMissInputPer1M == 0 && c.PeakPrice.OutputPer1M == 0 &&
+		c.OffpeakPrice.CacheHitInputPer1M == 0 && c.OffpeakPrice.CacheMissInputPer1M == 0 && c.OffpeakPrice.OutputPer1M == 0
+}
+
+// ZeroPricedPaid reports whether this is an enabled, non-free paid step whose prices are all zero.
+// 这类配置会让付费调用静默计为 0 元，需在诊断页作为升级检查清单提示。
+func (c ModelStepConfig) ZeroPricedPaid() bool {
+	return c.Step.IsPaid() && c.Enabled && !c.FreeModel && c.pricesAllZero()
+}
+
+// ZeroPricedPaidStepLabels 返回所有零价付费步骤的中文标签，供诊断页告警展示。
+func ZeroPricedPaidStepLabels(configs []ModelStepConfig) []string {
+	labels := make([]string, 0)
+	for _, c := range configs {
+		if c.ZeroPricedPaid() {
+			labels = append(labels, c.Step.Label())
+		}
+	}
+	return labels
 }
 
 // Ready reports whether this step is enabled and has an endpoint and model name configured.
@@ -146,6 +180,7 @@ type ModelStepConfigView struct {
 	OffpeakCacheHitInputPer1M  float64   `json:"offpeak_cache_hit_input_per_1m"`
 	OffpeakCacheMissInputPer1M float64   `json:"offpeak_cache_miss_input_per_1m"`
 	OffpeakOutputPer1M         float64   `json:"offpeak_output_per_1m"`
+	FreeModel                  bool      `json:"free_model"`
 	Enabled                    bool      `json:"enabled"`
 	UpdatedAt                  time.Time `json:"updated_at,omitempty"`
 }
@@ -166,6 +201,7 @@ func (c ModelStepConfig) View() ModelStepConfigView {
 		OffpeakCacheHitInputPer1M:  c.OffpeakPrice.CacheHitInputPer1M,
 		OffpeakCacheMissInputPer1M: c.OffpeakPrice.CacheMissInputPer1M,
 		OffpeakOutputPer1M:         c.OffpeakPrice.OutputPer1M,
+		FreeModel:                  c.FreeModel,
 		Enabled:                    c.Enabled,
 		UpdatedAt:                  c.UpdatedAt,
 	}
