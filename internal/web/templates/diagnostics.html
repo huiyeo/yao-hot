@@ -23,6 +23,13 @@
   </div>
   {{end}}
 
+  {{if .IncompleteEnabledSteps}}
+  <div class="card" style="border:1px solid #d97706;background:#fffbeb;">
+    <strong style="color:#b45309;font-size:14px;">警告：检测到 {{len .IncompleteEnabledSteps}} 个已启用但不完整的模型步骤 —— {{range $i, $s := .IncompleteEnabledSteps}}{{if $i}}、{{end}}{{$s}}{{end}}</strong>
+    <p class="muted" style="margin:6px 0 0;">这些步骤已启用但缺少接口地址、模型名称或 API 密钥，运行时会请求失败。请到「站主后台 → 模型与预算」补全，或关闭该步骤。</p>
+  </div>
+  {{end}}
+
   {{if ge (len .Events) 2}}
   <div class="card">
     <details class="edit-box" style="margin-top:0;" ontoggle="hydrateCorrectionSelects(this)">

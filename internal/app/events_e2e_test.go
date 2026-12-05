@@ -1153,7 +1153,7 @@ func TestEventGroupingBudgetTripAndPrivateSeedSanitization(t *testing.T) {
 	// Configure prescreen/score/write at $0 so only event_group drives budget cap deterministically.
 	configureAllModelSteps(t, h, owner, llmBase, 0.0, 0.0)
 	h.DoJSON(owner, http.MethodPut, "/admin/api/models/embedding", map[string]any{
-		"base_url": llmBase, "model": "BAAI/bge-m3", "enabled": true,
+		"base_url": llmBase, "model": "BAAI/bge-m3", "api_key": "sk-embed", "enabled": true,
 	})
 	h.DoJSON(owner, http.MethodPut, "/admin/api/models/event_group", map[string]any{
 		"base_url": llmBase, "model": "mock-eg", "api_key": "sk-eg",

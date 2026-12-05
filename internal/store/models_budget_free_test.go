@@ -34,13 +34,17 @@ func TestUpsertModelConfigRejectsZeroPricePaid(t *testing.T) {
 	}
 
 	// 勾选免费后允许零价。
-	if _, err := st.UpsertModelConfig(ctx, domain.ModelStepConfig{Step: domain.ModelStepScore, Enabled: true, FreeModel: true}, false, now); err != nil {
+	if _, err := st.UpsertModelConfig(ctx, domain.ModelStepConfig{
+		Step: domain.ModelStepScore, Enabled: true, FreeModel: true,
+		BaseURL: "https://x/v1", Model: "m", APIKey: "sk-1",
+	}, false, now); err != nil {
 		t.Fatalf("expected free zero-priced step to save, got %v", err)
 	}
 
 	// 付费步骤填正价可保存。
 	if _, err := st.UpsertModelConfig(ctx, domain.ModelStepConfig{
 		Step: domain.ModelStepPrescreen, Enabled: true,
+		BaseURL: "https://x/v1", Model: "m", APIKey: "sk-1",
 		PeakPrice: domain.ModelPriceCNY{OutputPer1M: 8},
 	}, false, now); err != nil {
 		t.Fatalf("expected priced paid step to save, got %v", err)
@@ -52,7 +56,10 @@ func TestUpsertModelConfigRejectsZeroPricePaid(t *testing.T) {
 	}
 
 	// 非付费步骤（embedding）允许零价。
-	if _, err := st.UpsertModelConfig(ctx, domain.ModelStepConfig{Step: domain.ModelStepEmbedding, Enabled: true}, false, now); err != nil {
+	if _, err := st.UpsertModelConfig(ctx, domain.ModelStepConfig{
+		Step: domain.ModelStepEmbedding, Enabled: true,
+		BaseURL: "https://x/v1", Model: "m", APIKey: "sk-1",
+	}, false, now); err != nil {
 		t.Fatalf("expected non-paid embedding step to save, got %v", err)
 	}
 }

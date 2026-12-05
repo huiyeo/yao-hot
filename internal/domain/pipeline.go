@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -132,9 +133,28 @@ func ZeroPricedPaidStepLabels(configs []ModelStepConfig) []string {
 	return labels
 }
 
-// Ready reports whether this step is enabled and has an endpoint and model name configured.
+// ErrModelConfigIncomplete 表示已启用的模型配置缺少 base_url、model 或 api_key。
+var ErrModelConfigIncomplete = errors.New("model config incomplete")
+
+// Ready reports whether this step is enabled and has an endpoint, a model name, and an API key configured.
 func (c ModelStepConfig) Ready() bool {
-	return c.Enabled && strings.TrimSpace(c.BaseURL) != "" && strings.TrimSpace(c.Model) != ""
+	return c.Enabled && strings.TrimSpace(c.BaseURL) != "" && strings.TrimSpace(c.Model) != "" && strings.TrimSpace(c.APIKey) != ""
+}
+
+// Incomplete reports whether this config is enabled but missing any required field.
+func (c ModelStepConfig) Incomplete() bool {
+	return c.Enabled && (strings.TrimSpace(c.BaseURL) == "" || strings.TrimSpace(c.Model) == "" || strings.TrimSpace(c.APIKey) == "")
+}
+
+// IncompleteEnabledStepLabels 返回已启用但缺少必填项的步骤中文标签，供诊断页检查清单展示。
+func IncompleteEnabledStepLabels(configs []ModelStepConfig) []string {
+	labels := make([]string, 0)
+	for _, c := range configs {
+		if c.Incomplete() {
+			labels = append(labels, c.Step.Label())
+		}
+	}
+	return labels
 }
 
 // IsPeakHour reports whether at falls in a DeepSeek peak pricing window in Asia/Shanghai:

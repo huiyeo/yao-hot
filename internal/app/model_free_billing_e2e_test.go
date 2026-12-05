@@ -34,6 +34,7 @@ func TestModelZeroPricePaidValidationAndDiagnosticsWarning(t *testing.T) {
 	okResp, okBody := h.DoJSON(owner, http.MethodPut, "/admin/api/models/score", map[string]any{
 		"base_url":   h.ExternalMock.URL + "/v1",
 		"model":      "mock-score",
+		"api_key":    "sk-score",
 		"free_model": true,
 		"enabled":    true,
 	})

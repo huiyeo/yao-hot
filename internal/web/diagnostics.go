@@ -93,14 +93,16 @@ func (s *Server) handleDiagnosticsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	zeroPriceSteps := domain.ZeroPricedPaidStepLabels(modelCfgs)
+	incompleteSteps := domain.IncompleteEnabledStepLabels(modelCfgs)
 	s.tmpl.render(w, http.StatusOK, "diagnostics.html", map[string]any{
-		"PageTitle":          "内容诊断",
-		"ActiveNav":          "diagnostics",
-		"IsOwner":            true,
-		"Budget":             budget,
-		"Diagnostics":        items,
-		"Interests":          interests,
-		"Events":             events,
-		"ZeroPricePaidSteps": zeroPriceSteps,
+		"PageTitle":              "内容诊断",
+		"ActiveNav":              "diagnostics",
+		"IsOwner":                true,
+		"Budget":                 budget,
+		"Diagnostics":            items,
+		"Interests":              interests,
+		"Events":                 events,
+		"ZeroPricePaidSteps":     zeroPriceSteps,
+		"IncompleteEnabledSteps": incompleteSteps,
 	})
 }

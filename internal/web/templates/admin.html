@@ -116,9 +116,9 @@
             <strong>{{.Label}} <span class="muted mono">({{.Step}})</span></strong>
             {{if .APIKeySet}}<span class="badge badge-public">密钥已配置 {{.APIKeyMasked}}</span>{{else}}<span class="badge">未设密钥</span>{{end}}
           </div>
-          <div class="field"><label>接口地址（Base URL）</label><input class="input mono" name="base_url" value="{{.BaseURL}}" placeholder="{{if eq .Step "embedding"}}https://api.siliconflow.cn/v1{{else}}https://api.openai.com/v1{{end}}" /></div>
-          <div class="field"><label>模型名称</label><input class="input mono" name="model" value="{{.Model}}" placeholder="{{if eq .Step "embedding"}}BAAI/bge-m3{{else}}如：gpt-4o-mini{{end}}" /></div>
-          <div class="field"><label>API 密钥（留空保留原密钥）</label><input class="input mono" type="password" name="api_key" placeholder="{{if .APIKeySet}}已保存，留空保持不变{{else}}sk-...{{end}}" /></div>
+          <div class="field"><label>接口地址（Base URL）</label><input class="input mono" name="base_url" value="{{.BaseURL}}" required placeholder="{{if eq .Step "embedding"}}https://api.siliconflow.cn/v1{{else}}https://api.openai.com/v1{{end}}" /></div>
+          <div class="field"><label>模型名称</label><input class="input mono" name="model" value="{{.Model}}" required placeholder="{{if eq .Step "embedding"}}BAAI/bge-m3{{else}}如：gpt-4o-mini{{end}}" /></div>
+          <div class="field"><label>API 密钥（留空保留原密钥）</label><input class="input mono" type="password" name="api_key" {{if not .APIKeySet}}required{{end}} placeholder="{{if .APIKeySet}}已保存，留空保持不变{{else}}sk-...{{end}}" /></div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;">
             <div><label class="muted">高峰 输入单价-缓存命中 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="peak_cache_hit_input_per_1m" value="{{.PeakCacheHitInputPer1M}}" /></div>
             <div><label class="muted">高峰 输入单价-缓存未命中 (元/1M)</label><input class="input mono" type="number" step="0.0001" min="0" name="peak_cache_miss_input_per_1m" value="{{.PeakCacheMissInputPer1M}}" /></div>

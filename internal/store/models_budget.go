@@ -94,6 +94,9 @@ func (s *Store) UpsertModelConfig(ctx context.Context, in domain.ModelStepConfig
 		}
 		apiKey = existing.APIKey
 	}
+	if in.Enabled && (strings.TrimSpace(in.BaseURL) == "" || strings.TrimSpace(in.Model) == "" || apiKey == "") {
+		return domain.ModelStepConfig{}, fmt.Errorf("%w: 启用步骤「%s」必须填写接口地址、模型名称与 API 密钥", domain.ErrModelConfigIncomplete, in.Step.Label())
+	}
 
 	ts := now.In(clock.ShanghaiLocation).Format(time.RFC3339Nano)
 	_, err := s.db.ExecContext(ctx, `

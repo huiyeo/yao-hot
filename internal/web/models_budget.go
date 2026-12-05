@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"math"
 	"net/http"
 	"strings"
@@ -114,6 +115,10 @@ func (s *Server) handleUpdateModelAPI(w http.ResponseWriter, r *http.Request) {
 
 	saved, err := s.store.UpsertModelConfig(r.Context(), cfg, !p.ClearAPIKey, s.clk.Now())
 	if err != nil {
+		if errors.Is(err, domain.ErrModelConfigIncomplete) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
