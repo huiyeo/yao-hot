@@ -21,6 +21,10 @@
 
 单上下文布局（根目录 `GLOSSARY.md` 加 `docs/adr/`）。详见 `docs/agents/domain.md`。
 
+### Coding standards
+
+注释与 workaround 规范（仅在编写代码或执行 `/code-review` Standards 轴前按需读取）。详见 `docs/agents/coding-standards.md`。
+
 ### Code review
 
 审查与关单前读 `CODING_STANDARDS.md`；implement 完成后、关闭 issue 前跑一次 `/code-review`（Standards + Spec），并等该提交 CI 变绿再关单。
