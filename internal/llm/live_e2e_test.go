@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -18,38 +17,19 @@ import (
 
 const liveRetryAttempts = 6
 
-// isTransientLLMError 判断免费供应商的限流与临时故障，只有这些错误值得退避重试。
-func isTransientLLMError(err error) bool {
-	msg := err.Error()
-	return strings.Contains(msg, "status 429") || strings.Contains(msg, "status 5") ||
-		strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline exceeded")
-}
-
-func liveRetry[T any](t *testing.T, name string, fn func() (T, error)) (T, bool) {
+func liveRetry[T any](t *testing.T, name string, fn func(context.Context) (T, error)) (T, bool) {
 	t.Helper()
-	var zero T
-	for attempt := 0; attempt < liveRetryAttempts; attempt++ {
-		v, err := fn()
-		if err == nil {
-			return v, true
-		}
-		if !isTransientLLMError(err) {
-			t.Errorf("%s 失败：%v", name, err)
-			return zero, false
-		}
-		delay := time.Duration(10<<attempt) * time.Second
-		if delay > time.Minute {
-			delay = time.Minute
-		}
-		t.Logf("%s 第 %d 次遇到限流或临时故障：%v，等待 %s", name, attempt+1, err, delay)
-		time.Sleep(delay)
+	v, err := retryLiveCall(t.Context(), liveRetryAttempts, 10*time.Second, time.Minute, func(attempt int, err error, delay time.Duration) {
+		t.Logf("%s 第 %d 次遇到限流或临时故障：%v，等待 %s", name, attempt, err, delay)
+	}, fn)
+	if err != nil {
+		t.Errorf("%s 失败：%v", name, err)
+		var zero T
+		return zero, false
 	}
-	t.Errorf("%s 重试次数耗尽", name)
-	return zero, false
+	return v, true
 }
 
-// TestLiveFreeModelGateway 用真实免费供应商跑通六个模型步骤与向量。
-// 需要 ZHIPU_API_KEY 与 SILICONFLOW_API_KEY；按 docs/agents/dev-env.md 的「真实模型核对」加载。
 func TestLiveFreeModelGateway(t *testing.T) {
 	zhipu := os.Getenv("ZHIPU_API_KEY")
 	silicon := os.Getenv("SILICONFLOW_API_KEY")
@@ -68,7 +48,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 	}
 
 	now := time.Now()
-	ctx := context.Background()
+	ctx := t.Context()
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "live.db"), now)
 	if err != nil {
 		t.Fatalf("打开临时数据库：%v", err)
@@ -106,7 +86,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 	in := BlindMaterialInput{InterestName: "人工智能", Title: mat.Title, Body: mat.Body}
 
 	t.Run("预筛", func(t *testing.T) {
-		decs, ok := liveRetry(t, "预筛", func() ([]PrescreenDecision, error) {
+		decs, ok := liveRetry(t, "预筛", func(ctx context.Context) ([]PrescreenDecision, error) {
 			return gw.Prescreen(ctx, mat, interests)
 		})
 		if !ok {
@@ -121,7 +101,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 	})
 
 	t.Run("盲评打分", func(t *testing.T) {
-		score, ok := liveRetry(t, "盲评打分", func() (ScoreDecision, error) {
+		score, ok := liveRetry(t, "盲评打分", func(ctx context.Context) (ScoreDecision, error) {
 			return gw.ScoreBlind(ctx, in, 1)
 		})
 		if !ok {
@@ -134,7 +114,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 	})
 
 	t.Run("中文写作", func(t *testing.T) {
-		out, ok := liveRetry(t, "中文写作", func() (WriteOutput, error) {
+		out, ok := liveRetry(t, "中文写作", func(ctx context.Context) (WriteOutput, error) {
 			return gw.WriteChinese(ctx, in)
 		})
 		if !ok {
@@ -152,7 +132,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 	}}
 	var group EventGroupDecision
 	groupOK := t.Run("事件归组", func(t *testing.T) {
-		dec, ok := liveRetry(t, "事件归组", func() (EventGroupDecision, error) {
+		dec, ok := liveRetry(t, "事件归组", func(ctx context.Context) (EventGroupDecision, error) {
 			return gw.GroupEvent(ctx, mat, candidates)
 		})
 		if !ok {
@@ -166,7 +146,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 		if !groupOK {
 			t.Skip("事件归组未通过，跳过复核")
 		}
-		dec, ok := liveRetry(t, "事件复核", func() (EventGroupDecision, error) {
+		dec, ok := liveRetry(t, "事件复核", func(ctx context.Context) (EventGroupDecision, error) {
 			return gw.ReviewEventGroup(ctx, mat, candidates, group)
 		})
 		if !ok {
@@ -184,7 +164,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 			body  string
 			model string
 		}
-		res, ok := liveRetry(t, "全文翻译", func() (result, error) {
+		res, ok := liveRetry(t, "全文翻译", func(ctx context.Context) (result, error) {
 			body, model, err := gw.TranslateFullText(ctx, en)
 			return result{body: body, model: model}, err
 		})
@@ -202,7 +182,7 @@ func TestLiveFreeModelGateway(t *testing.T) {
 			vec   []float32
 			model string
 		}
-		res, ok := liveRetry(t, "向量", func() (result, error) {
+		res, ok := liveRetry(t, "向量", func(ctx context.Context) (result, error) {
 			vec, model, err := gw.Embed(ctx, "人工智能模型发布")
 			return result{vec: vec, model: model}, err
 		})
@@ -215,14 +195,13 @@ func TestLiveFreeModelGateway(t *testing.T) {
 	})
 }
 
-// TestLiveGroqShortInput 只在设置 GROQ_API_KEY 时验证 Groq 的短输入降级路径。
 func TestLiveGroqShortInput(t *testing.T) {
 	key := os.Getenv("GROQ_API_KEY")
 	if key == "" {
 		t.Skip("缺少 GROQ_API_KEY")
 	}
 	now := time.Now()
-	ctx := context.Background()
+	ctx := t.Context()
 	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "groq.db"), now)
 	if err != nil {
 		t.Fatalf("打开临时数据库：%v", err)
@@ -236,7 +215,7 @@ func TestLiveGroqShortInput(t *testing.T) {
 	}
 	gw := NewGateway(&http.Client{Timeout: 180 * time.Second}, st, clock.RealClock{})
 	mat := domain.Material{Title: "芯片厂商发布新架构", Body: "某芯片厂商今日发布新一代架构，面向数据中心推理。"}
-	dec, ok := liveRetry(t, "Groq 短输入", func() (EventGroupDecision, error) {
+	dec, ok := liveRetry(t, "Groq 短输入", func(ctx context.Context) (EventGroupDecision, error) {
 		return gw.GroupEvent(ctx, mat, nil)
 	})
 	if !ok {
